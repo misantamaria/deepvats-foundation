@@ -1676,8 +1676,16 @@ shinyServer(function(input, output, session) {
         log_to_file(paste0("Fine tune eval results post-tune: ", eval_results_post, "s" ), TRUE, LOG_PATH)
         update_play_fine_tune_button()
         allow_update_embs(FALSE)
-        enc(NULL)
+        embs_pre <- embs() ### Eliminar. Puesto para depurar
+        log_to_file(embs_pre, TRUE, "embs_pre")
+
+        ## ---- Revisando reactividad prjs ----
+        prjs(NULL)
+        embs(NULL)
+        embs_complete_cases(NULL)
         enable_disable_embs()
+        ## ----                            ----
+
         removeModal()
     })
   
@@ -1766,6 +1774,7 @@ shinyServer(function(input, output, session) {
         log_print("--> prjs_pca_umap", debug_group = 'main')
         on.exit({log_print("prjs_pca_umap -->", debug_group = 'main')})
         embs <- embs_complete_cases()
+        log_to_file(embs, TRUE, "embs_post" ) ###Eliminar, puesto para depurar
         res <- dvats$get_PCA_UMAP_prjs(
             input_data  = embs, 
             cpu         = cpu_flag(), 
@@ -2450,8 +2459,16 @@ shinyServer(function(input, output, session) {
             log_print(paste0("ts_plot || Reduced ", reduced_window_list), debug_group = 'tmi')
             log_print(paste0("ts_plot || sd_id ", start_indices), debug_group = 'tmi')
             log_print(paste0("ts_plot || ed_id ", end_indices), debug_group = 'tmi')
-
+        
             if (!is.na(start_indices) && !is.na(end_indices)) {
+                if (input$time_all){
+                    log_print(paste0("start_indices before: ", start_indices))
+                    log_print(paste0("end_indices before: ", end_indices))
+                    start_indices = 1
+                    end_indices = nrow(tsdf())
+                    log_print(paste0("start_indices after: ", start_indices))
+                    log_print(paste0("end_indices after: ", end_indices))
+                }
                 view_size = end_indices-start_indices+1
                 max_size = 10000
 
@@ -2747,7 +2764,9 @@ shinyServer(function(input, output, session) {
         )
         # Prepare the column highlight to color data
         if (!is.null(input$ts_plot_dygraph_click)) {
-            selected_ts_idx = which(ts_plot()$x$data[[1]] == input$ts_plot_dygraph_click$x_closest_point)
+            selected_ts_idx = which(
+                ts_plot()$x$data[[1]] == input$ts_plot_dygraph_click$x_closest_point
+            )
             projections_idxs = tsidxs_per_embedding_idx() %>% map_lgl(~ selected_ts_idx %in% .)
             prjs_$highlight = projections_idxs
         } else {
