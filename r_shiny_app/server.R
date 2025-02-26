@@ -325,21 +325,29 @@ shinyServer(function(input, output, session) {
             })
         }
     )
+
+
+    format_sizes <- function(proposed_lens){
+        paste0("Proposed window sizes: [", paste(proposed_lens, collapse = ', '), "]")
+    }
+    
   
     propose_wlen <- function(data, indexname, ncol = 1){
+        req(length(data) > 0)
         log_print("--> propose sizes ", debug_group = 'debug')
         data    <- data %>% select(-all_of(indexname))
-        log_print(paste0("propose sizes || ", paste(colnames(data), collapse = ', ')), debug_group = 'debug')
-        #index   <- as.integer(seq_len(nrow(data)))
-        if (ncol(data) > 1){ data <- data[[min(length(data), ncol)]]}
+        log_print(paste0("propose sizes || columns ", paste(colnames(data), collapse = ', ')), debug_group = 'debug')
+        log_print(paste0("propose sizes || dim ", paste(dim(data), collapse = ', ')), debug_group = 'debug')
+        log_print(paste0("propose sizes || Feature 1 ", paste(length(data[[1]]), collapse = ', ')), debug_group = 'debug')
+        # TODO: Hacer multivariable. Afecta a otras partes del código, no es rápido.
         sizes <- utils$find_dominant_window_sizes_list(
-                X               = np$array(data[[1]]),
-                nsizes          = 5,
-                offset          = 0.05,
-                verbose         = as.integer(0),
-                min_distance    = 5
-            )
-        proposed_wlen( sizes )
+            X            = np$array(data[[1]]),
+            nsizes       = 5,
+            offset       = 0.05,
+            verbose      = as.integer(0),
+            min_distance = 5
+        )
+        proposed_wlen(sizes)      
         log_print("propose sizes --> ", debug_group = 'debug')
         return(sizes)
     }
@@ -1974,7 +1982,10 @@ shinyServer(function(input, output, session) {
             flush.console()
             log_print(
                 paste0(
-                    "Reactive tsdf | Execution time: ", t_1 - t_0, " seconds | df ~ ", dim(df),
+                    "Reactive tsdf | Execution time: ", 
+                    t_1 - t_0, 
+                    " seconds | df ~ ", 
+                    paste(dim(df), collapse=', '),
                     debug_group = 'time'
                 )
             )
@@ -3032,7 +3043,8 @@ shinyServer(function(input, output, session) {
     })
 
     output$proposed_wlen <- renderText({
-        paste0("Proposed window sizes: [", paste(proposed_wlen(), collapse = ', '), "]")
+        format_sizes(proposed_wlen())
+        #paste0("Proposed window sizes: [", paste(proposed_wlen(), collapse = ', '), "]")
     })
 
     output$log_path <- renderText({

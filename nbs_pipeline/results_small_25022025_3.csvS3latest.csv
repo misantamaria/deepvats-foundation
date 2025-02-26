@@ -3503,3 +3503,441 @@ small,20,0.25,0.5,10,586.0420389175415,10.557636398664663,3.1801530099100703,10.
 ), [12], [15], Empty DataFrame
 Columns: [window, error]
 Index: [])",10.557636398664663,7.892106559914603
+small,20,0.25,0.75,1,587.9985730648041,11.481282610288808,3.3503616777749325,11.501061922114083,2.505090344057674,[0.0919410733357012],8.41398488465002,3.0942355116005187,9.914157155465634,2.3721633710692416,0.0872608196407067,[12],[13],"[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]","{'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}","{'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}","([[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]], {'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}, {'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}, [587.9985730648041], 587.9985730648041, [41.056371212005615, 41.31043720245361], 82.36680841445923, MOMENTPipeline(
+  (normalizer): RevIN()
+  (tokenizer): Patching()
+  (patch_embedding): PatchEmbedding(
+    (value_embedding): Linear(in_features=8, out_features=512, bias=False)
+    (position_embedding): PositionalEmbedding()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (encoder): T5Stack(
+    (embed_tokens): Embedding(32128, 512)
+    (block): ModuleList(
+      (0): T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+              (relative_attention_bias): Embedding(32, 6)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+      (1-7): 7 x T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+    )
+    (final_layer_norm): T5LayerNorm()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (head): PretrainHead(
+    (dropout): Dropout(p=0.1, inplace=False)
+    (linear): Linear(in_features=512, out_features=8, bias=True)
+  )
+), [12], [13], Empty DataFrame
+Columns: [window, error]
+Index: [])",11.481282610288808,9.894955819761249
+small,20,0.25,0.75,2,598.9359152317047,11.481282610288808,3.3503616777749325,11.501061922114083,2.505090344057674,[0.0919410733357012],8.41398488465002,3.0942355116005187,9.914157155465634,2.3721633710692416,0.0872608196407067,[12],[13],"[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]","{'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}","{'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}","([[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]], {'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}, {'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}, [598.9359152317047], 598.9359152317047, [43.03979206085205, 45.101412773132324], 88.14120483398438, MOMENTPipeline(
+  (normalizer): RevIN()
+  (tokenizer): Patching()
+  (patch_embedding): PatchEmbedding(
+    (value_embedding): Linear(in_features=8, out_features=512, bias=False)
+    (position_embedding): PositionalEmbedding()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (encoder): T5Stack(
+    (embed_tokens): Embedding(32128, 512)
+    (block): ModuleList(
+      (0): T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+              (relative_attention_bias): Embedding(32, 6)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+      (1-7): 7 x T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+    )
+    (final_layer_norm): T5LayerNorm()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (head): PretrainHead(
+    (dropout): Dropout(p=0.1, inplace=False)
+    (linear): Linear(in_features=512, out_features=8, bias=True)
+  )
+), [12], [13], Empty DataFrame
+Columns: [window, error]
+Index: [])",11.481282610288808,9.894955819761249
+small,20,0.25,0.75,4,598.808780670166,11.481282610288808,3.3503616777749325,11.501061922114083,2.505090344057674,[0.0919410733357012],8.41398488465002,3.0942355116005187,9.914157155465634,2.3721633710692416,0.0872608196407067,[12],[13],"[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]","{'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}","{'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}","([[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]], {'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}, {'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}, [598.808780670166], 598.808780670166, [42.83211326599121, 41.78388261795044], 84.61599588394165, MOMENTPipeline(
+  (normalizer): RevIN()
+  (tokenizer): Patching()
+  (patch_embedding): PatchEmbedding(
+    (value_embedding): Linear(in_features=8, out_features=512, bias=False)
+    (position_embedding): PositionalEmbedding()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (encoder): T5Stack(
+    (embed_tokens): Embedding(32128, 512)
+    (block): ModuleList(
+      (0): T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+              (relative_attention_bias): Embedding(32, 6)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+      (1-7): 7 x T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+    )
+    (final_layer_norm): T5LayerNorm()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (head): PretrainHead(
+    (dropout): Dropout(p=0.1, inplace=False)
+    (linear): Linear(in_features=512, out_features=8, bias=True)
+  )
+), [12], [13], Empty DataFrame
+Columns: [window, error]
+Index: [])",11.481282610288808,9.894955819761249
+small,20,0.25,0.75,6,595.6971261501312,11.481282610288808,3.3503616777749325,11.501061922114083,2.505090344057674,[0.0919410733357012],8.41398488465002,3.0942355116005187,9.914157155465634,2.3721633710692416,0.0872608196407067,[12],[13],"[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]","{'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}","{'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}","([[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]], {'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}, {'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}, [595.6971261501312], 595.6971261501312, [41.710694313049316, 41.71413207054138], 83.4248263835907, MOMENTPipeline(
+  (normalizer): RevIN()
+  (tokenizer): Patching()
+  (patch_embedding): PatchEmbedding(
+    (value_embedding): Linear(in_features=8, out_features=512, bias=False)
+    (position_embedding): PositionalEmbedding()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (encoder): T5Stack(
+    (embed_tokens): Embedding(32128, 512)
+    (block): ModuleList(
+      (0): T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+              (relative_attention_bias): Embedding(32, 6)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+      (1-7): 7 x T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+    )
+    (final_layer_norm): T5LayerNorm()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (head): PretrainHead(
+    (dropout): Dropout(p=0.1, inplace=False)
+    (linear): Linear(in_features=512, out_features=8, bias=True)
+  )
+), [12], [13], Empty DataFrame
+Columns: [window, error]
+Index: [])",11.481282610288808,9.894955819761249
+small,20,0.25,0.75,8,612.2255630493164,11.481282610288808,3.3503616777749325,11.501061922114083,2.505090344057674,[0.0919410733357012],8.41398488465002,3.0942355116005187,9.914157155465634,2.3721633710692416,0.0872608196407067,[12],[13],"[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]","{'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}","{'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}","([[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]], {'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}, {'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}, [612.2255630493164], 612.2255630493164, [42.193434953689575, 41.83744287490845], 84.03087782859802, MOMENTPipeline(
+  (normalizer): RevIN()
+  (tokenizer): Patching()
+  (patch_embedding): PatchEmbedding(
+    (value_embedding): Linear(in_features=8, out_features=512, bias=False)
+    (position_embedding): PositionalEmbedding()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (encoder): T5Stack(
+    (embed_tokens): Embedding(32128, 512)
+    (block): ModuleList(
+      (0): T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+              (relative_attention_bias): Embedding(32, 6)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+      (1-7): 7 x T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+    )
+    (final_layer_norm): T5LayerNorm()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (head): PretrainHead(
+    (dropout): Dropout(p=0.1, inplace=False)
+    (linear): Linear(in_features=512, out_features=8, bias=True)
+  )
+), [12], [13], Empty DataFrame
+Columns: [window, error]
+Index: [])",11.481282610288808,9.894955819761249
+small,20,0.25,0.75,10,600.5464732646942,11.481282610288808,3.3503616777749325,11.501061922114083,2.505090344057674,[0.0919410733357012],8.41398488465002,3.0942355116005187,9.914157155465634,2.3721633710692416,0.0872608196407067,[12],[13],"[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]","{'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}","{'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}","([[11.481282610288808, 10.475296576144332, 9.250224927724418, 9.058049533326747, 8.567680207349486, 9.3158407049664, 8.447847944194988, 8.72294274427123, 8.928737482782138, 8.865580400167886, 8.399217215635009, 8.365900061898312, 8.601141367928456, 8.548154935998431, 8.199813511412023, 8.759647359282283, 8.322638902623774, 8.342880286402622, 9.193873559014271, 8.4932094347679, 8.41398488465002]], {'loss': [11.481282610288808], 'mse': [3.3503616777749325], 'rmse': [11.501061922114083], 'mae': [2.505090344057674], 'smape': [0.0919410733357012]}, {'loss': [9.894955819761249], 'mse': [3.0942355116005187], 'rmse': [9.914157155465634], 'mae': [2.3721633710692416], 'smape': [0.0872608196407067]}, [600.5464732646942], 600.5464732646942, [41.50389122962952, 41.39337778091431], 82.89726901054382, MOMENTPipeline(
+  (normalizer): RevIN()
+  (tokenizer): Patching()
+  (patch_embedding): PatchEmbedding(
+    (value_embedding): Linear(in_features=8, out_features=512, bias=False)
+    (position_embedding): PositionalEmbedding()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (encoder): T5Stack(
+    (embed_tokens): Embedding(32128, 512)
+    (block): ModuleList(
+      (0): T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+              (relative_attention_bias): Embedding(32, 6)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+      (1-7): 7 x T5Block(
+        (layer): ModuleList(
+          (0): T5LayerSelfAttention(
+            (SelfAttention): T5Attention(
+              (q): Linear(in_features=512, out_features=384, bias=False)
+              (k): Linear(in_features=512, out_features=384, bias=False)
+              (v): Linear(in_features=512, out_features=384, bias=False)
+              (o): Linear(in_features=384, out_features=512, bias=False)
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (1): T5LayerFF(
+            (DenseReluDense): T5DenseGatedActDense(
+              (wi_0): Linear(in_features=512, out_features=1024, bias=False)
+              (wi_1): Linear(in_features=512, out_features=1024, bias=False)
+              (wo): Linear(in_features=1024, out_features=512, bias=False)
+              (dropout): Dropout(p=0.1, inplace=False)
+              (act): NewGELUActivation()
+            )
+            (layer_norm): T5LayerNorm()
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+        )
+      )
+    )
+    (final_layer_norm): T5LayerNorm()
+    (dropout): Dropout(p=0.1, inplace=False)
+  )
+  (head): PretrainHead(
+    (dropout): Dropout(p=0.1, inplace=False)
+    (linear): Linear(in_features=512, out_features=8, bias=True)
+  )
+), [12], [13], Empty DataFrame
+Columns: [window, error]
+Index: [])",11.481282610288808,9.894955819761249
