@@ -8,12 +8,12 @@
 #
 ###########
 #TODO: Separar la aplicación en módulos y limpiar el código. 
-source("./lib/server/logs.R")
-source("./lib/server/plots.R")
-source("./lib/server/server.R")
-source("./modules/parameters.R")
-source("./modules/mplots.R")
-source("./lib/server/logs_config.R")
+source("./lib/server/logs.R", encoding = "utf-8")
+source("./lib/server/plots.R", encoding = "utf-8")
+source("./lib/server/server.R", encoding = "utf-8")
+source("./modules/parameters.R", encoding = "utf-8")
+source("./modules/mplots.R", encoding = "utf-8")
+source("./lib/server/logs_config.R", encoding = "utf-8")
 
 shinyServer(function(input, output, session) {
     options(shiny.verbose = TRUE)
@@ -153,11 +153,11 @@ shinyServer(function(input, output, session) {
     sections_count          <- reactiveVal(0)
     sections_size           <- reactiveVal(0)
     random_state_min        <- reactiveVal(0)
-    random_state_max        <- reactiveVal(0)
+    random_state_max        <- reactiveVal(2000)
     pca_random_state_min    <- reactiveVal(0)
-    pca_random_state_max    <- reactiveVal(0)
+    pca_random_state_max    <- reactiveVal(2000)
     tsne_random_state_min   <- reactiveVal(0)
-    tsne_random_state_max   <- reactiveVal(0)
+    tsne_random_state_max   <- reactiveVal(2000)
     # ts_plot    
     #################################
     #  OBSERVERS & OBSERVERS EVENTS #
@@ -295,7 +295,7 @@ shinyServer(function(input, output, session) {
             log_print(
                 paste0(
                     "observeEvent input_encoder | update wlen | Update slider input ",
-                    "ws: (", wmin, ", ", wmax, " )",
+                    "ws: (", wmin, ", ", wmax, ")",
                     " |  wlen: ", wlen 
                 ),  debug_group = 'button')
             
@@ -325,21 +325,29 @@ shinyServer(function(input, output, session) {
             })
         }
     )
+
+
+    format_sizes <- function(proposed_lens){
+        paste0("Proposed window sizes: [", paste(proposed_lens, collapse = ', '), "]")
+    }
+    
   
     propose_wlen <- function(data, indexname, ncol = 1){
+        req(length(data) > 0)
         log_print("--> propose sizes ", debug_group = 'debug')
         data    <- data %>% select(-all_of(indexname))
-        log_print(paste0("propose sizes || ", paste(colnames(data), collapse = ', ')), debug_group = 'debug')
-        #index   <- as.integer(seq_len(nrow(data)))
-        if (ncol(data) > 1){ data <- data[[min(length(data), ncol)]]}
+        log_print(paste0("propose sizes || columns ", paste(colnames(data), collapse = ', ')), debug_group = 'debug')
+        log_print(paste0("propose sizes || dim ", paste(dim(data), collapse = ', ')), debug_group = 'debug')
+        log_print(paste0("propose sizes || Feature 1 ", paste(length(data[[1]]), collapse = ', ')), debug_group = 'debug')
+        # TODO: Hacer multivariable. Afecta a otras partes del código, no es rápido.
         sizes <- utils$find_dominant_window_sizes_list(
-                X               = np$array(data[[1]]),
-                nsizes          = 5,
-                offset          = 0.05,
-                verbose         = as.integer(0),
-                min_distance    = 5
-            )
-        proposed_wlen( sizes )
+            X            = np$array(data[[1]]),
+            nsizes       = 5,
+            offset       = 0.05,
+            verbose      = as.integer(0),
+            min_distance = 5
+        )
+        proposed_wlen(sizes)      
         log_print("propose sizes --> ", debug_group = 'debug')
         return(sizes)
     }
@@ -510,7 +518,7 @@ shinyServer(function(input, output, session) {
         if (input$pca_random_state != input$pca_random_state_text) {
             pca_random_state_min(min(input$pca_random_state, pca_random_state_min()))
             pca_random_state_max(max(input$pca_random_state_text, pca_random_state_max()))
-            updateSliderInput(session, "prjs_random_state", 
+            updateSliderInput(session, "pca_random_state", 
                 min = pca_random_state_min(), 
                 max = pca_random_state_max(), 
                 value = input$pca_random_state_text
@@ -1562,104 +1570,131 @@ shinyServer(function(input, output, session) {
 
         dataset_logged_by <- enc_ar()$logged_by()
 
-        
-        if (grepl("moment", input$encoder, ignore.case = TRUE)) {
-            fine_tune_kwargs <- list(
-                X                               = df,
-                enc_learn                       = enc(),
-                stride                          = as.integer(1),
-                batch_size                      = as.integer(input$ft_batch_size),
-                cpu                             = ifelse(input$cpu_flag == "CPU", TRUE, FALSE),
-                to_numpy                        = TRUE,
-                verbose                         = as.integer(1),
-                time_flag                       = TRUE,
-                n_windows_percent               = as.numeric(input$ft_window_percent),
-                window_mask_percent             = as.numeric(input$ft_mask_window_percent),
-                training_percent                = as.numeric(input$ft_training_percent),
-                validation_percent              = as.numeric(input$ft_validation_percent),
-                num_epochs                      = as.integer(input$ft_num_epochs),
-                shot                            = TRUE,
-                eval_pre                        = TRUE,
-                eval_post                       = TRUE,
-                #criterion                       = NULL, #torch$nn$MSELoss,
-                #optimizer                       = NULL, #torch$optim$AdamW,
-                #lr                              = as.numeric(0.00005),
-                lr                              = as.numeric(0.001),
-                lr_scheduler_flag               = FALSE, 
-                lr_scheduler_name               = "OneCycleLR",
-                lr_scheduler_num_warmup_steps   = NULL,
-                window_sizes                    = list(as.integer(input$wlen)),
-                n_window_sizes                  = as.integer(input$ft_num_windows),
-                window_sizes_offset             = as.numeric(0.05),
-                windows_min_distance            = as.integer(input$ft_min_windows_distance),
-                full_dataset                    = (input$ft_datset_option == "full_dataset"),
-                print_to_path                   = TRUE,
-                print_path                      = "~/data/logs.txt",
-                print_mode                      = "w",
-                use_moment_masks                = FALSE,
-                mask_stateful                   = ("ft_mask_stateful" %in% input$masking_options),
-                mask_future                     = ("ft_mask_future" %in% input$masking_options),
-                mask_sync                       = ("ft_sync" %in% input$masking_options),
-                analysis_mode                   = dataset_logged_by$config$analysis_mode,
-                use_wandb                       = dataset_logged_by$config$dataset_logged_by,
-                norm_by_sample                  = dataset_logged_by$config$norm_by_sample,
-                norm_use_single_batch           = dataset_logged_by$config$norm_use_single_batch,
-                show_plot                       = FALSE,
-                metrics                         = c(
-                    dvats$encoder$EvalMSE, 
-                    dvats$encoder$EvalRMSE, 
-                    dvats$encoder$EvalMAE, 
-                    dvats$encoder$EvalSMAPE
-                ),
-                metrics_args = c(list(squared = FALSE), list(squared = TRUE), list(), list()),
-                metrics_names = c("mse","rmse", "mae", "smape"),
-            )
+        fine_tune_kwargs <- list(
+            X                               = df,
+            enc_learn                       = enc(),
+            stride                          = as.integer(1),
+            #batch_size                      = as.integer(input$ft_batch_size),
+            batch_size                      = as.integer(dataset_logged_by$config$batch_size),
+            #cpu                             = ifelse(input$cpu_flag == "CPU", TRUE, FALSE),
+            cpu                             = FALSE,
+            to_numpy                        = FALSE,
+            verbose                         = as.integer(8),
+            time_flag                       = TRUE,
+            n_windows_percent               = NULL,
+            #n_windows_percent               = as.numeric(input$ft_window_percent),
+            window_mask_percent             = as.numeric(input$ft_mask_window_percent),
+            training_percent                = as.numeric(input$ft_training_percent),
+            validation_percent              = as.numeric(input$ft_validation_percent),
+            num_epochs                      = as.integer(input$ft_num_epochs),
+            shot                            = TRUE,
+            eval_pre                        = TRUE,
+            eval_post                       = TRUE,
+            #optimizer                       = NULL, #torch$optim$AdamW,
+            #lr                              = as.numeric(0.00005),
+            lr                              = as.numeric(0.001),
+            lr_scheduler_flag               = TRUE, #FALSE, 
+            #lr_scheduler_name               = "OneCycleLR",
+            lr_scheduler_name               = "cosine_with_restarts",
+            lr_scheduler_num_warmup_steps   = 100,
+            window_sizes                    = list(as.integer(input$wlen)),
+            n_window_sizes                  = as.integer(input$ft_num_windows),
+            window_sizes_offset             = as.numeric(0.05),
+            windows_min_distance            = as.integer(input$ft_min_windows_distance),
+            full_dataset                    = input$ft_datset_option == "full_dataset",
+            print_to_path                   = FALSE, #TRUE,
+            print_path                      = "~/data/logs.txt",
+            print_mode                      = "a",
+            use_moment_masks                = TRUE,
+            mask_stateful                   = ("ft_mask_stateful" %in% input$masking_options),
+            mask_future                     = ("ft_mask_future" %in% input$masking_options),
+            mask_sync                       = ("ft_sync" %in% input$masking_options),
+            analysis_mode                   = dataset_logged_by$config$analysis_mode,
+            use_wandb                       = dataset_logged_by$config$dataset_logged_by,
+            norm_by_sample                  = dataset_logged_by$config$norm_by_sample,
+            norm_use_single_batch           = dataset_logged_by$config$norm_use_single_batch,
+            show_plot                       = TRUE, #FALSE
+            metrics                         = c(
+                dvats_encoder$EvalMSE,
+                dvats_encoder$EvalRMSE,
+                dvats_encoder$EvalMAE,
+                dvats_encoder$EvalSMAPE
+                #dvats$encoder$EvalMSE, 
+                #dvats$encoder$EvalRMSE, 
+                #dvats$encoder$EvalMAE, 
+                #dvats$encoder$EvalSMAPE
+            ),
+            metrics_args        = c(list(squared = FALSE), list(squared = TRUE), list(), list()),
+            metrics_names       = c("mse","rmse", "mae", "smape"),
+            criterion           = torch$nn$MSELoss(),
+            mix_windows         = TRUE,
+            register_errors     = FALSE, #TRUE,
+            save_best_or_last   = TRUE,
+            force_gpu_id        = as.integer(GPU_ID)
+        )
 
-            for (key in names(fine_tune_kwargs)) {
-                value <- fine_tune_kwargs[[key]]
-                if (is.numeric(value) && any(is.na(value))) {
-                    log_print(paste0("Fine tune kwargs | NaN detected in:", key, "\n"), debug_group = 'debug')
-                } else {
-                    log_print(paste0("Fine tune kwargs | ", key, ": ", fine_tune_kwargs[[key]], "\n"), debug_group = 'debug')
-                }
+        for (key in names(fine_tune_kwargs)) {
+            value <- fine_tune_kwargs[[key]]
+            if (is.numeric(value) && any(is.na(value))) {
+                log_print(paste0("Fine tune kwargs | NaN detected in:", key, "\n"), debug_group = 'debug')
+            } else {
+                log_print(paste0("Fine tune kwargs | ", key, ": ", fine_tune_kwargs[[key]], "\n"), debug_group = 'debug')
             }
-
-            showModal(modalDialog(
-                title = "Processing...",
-                "Please wait while the model is fine tuned.",
-                uiOutput("dummyLoad") %>% shinycssloaders::withSpinner(
-                    #type = 2,
-                    #color = "#0275D8",
-                    #color.background =  "#FFFFFF"
-                ),  
-                easyClose = FALSE,
-                footer = NULL
-            ))
-            # Ejecutar la operación de fine-tuning
-            t_init <- Sys.time()
-            result <- do.call(dvats$fine_tune_moment_, fine_tune_kwargs)
-            t_end <- Sys.time()
-            eval_results_pre <- result[[2]]
-            eval_results_post <- result[[3]]
-            t_shots <- result[[4]]
-            t_shot <- result[[5]]
-            t_evals <- result[[6]]
-            t_eval <- result[[7]]
-            enc(result[[8]])
-            diff = t_end - t_init
-            diff_secs = diff
-            diff_mins = diff / 60
-            log_print(paste0("Fine tune: ", diff_secs, " s | approx ", diff_mins, "min" ), debug_group = 'time')
-            log_print(paste0("Fine tune Python single shots time: ", t_shots, "s" ), debug_group = 'time')
-            log_print(paste0("Fine tune Python total shot time: ", t_shot, "s" ), debug_group = 'time')
-            log_print(paste0("Fine tune Python single eval steps time: ", t_shots, "s" ), debug_group = 'time')
-            log_print(paste0("Fine tune Python total eval time: ", t_shot, "s" ), debug_group = 'time')
-            log_print(paste0("Fine tune Python single shots time: ", t_shots, "s" ), debug_group = 'time')
-            log_print(paste0("Fine tune eval results pre-tune: ", eval_results_pre, "s" ), debug_group = 'time')
-            log_print(paste0("Fine tune eval results post-tune: ", eval_results_post, "s" ), debug_group = 'time')
-            update_play_fine_tune_button()
-            removeModal()
         }
+
+        showModal(modalDialog(
+            title = "Processing...",
+            "Please wait while the model is fine tuned.",
+            uiOutput("dummyLoad") %>% shinycssloaders::withSpinner(
+                #type = 2,
+                #color = "#0275D8",
+                #color.background =  "#FFFFFF"
+            ),  
+            easyClose = FALSE,
+            footer = NULL
+        ))
+        # Ejecutar la operación de fine-tuning
+        t_init <- Sys.time()
+        #result <- do.call(dvats$fine_tune_moment_, fine_tune_kwargs)
+        result <- do.call(dvats$fine_tune, fine_tune_kwargs)
+        t_end <- Sys.time()
+        eval_results_pre <- result[[2]]
+        eval_results_post <- result[[3]]
+        t_shots <- result[[4]]
+        t_shot <- result[[5]]
+        t_evals <- result[[6]]
+        t_eval <- result[[7]]
+        
+        # --- Aquí se está modificando el mmodelo para cambiarlo por el fine-tuneado
+        enc(result[[8]])
+
+        diff = t_end - t_init
+        diff_secs = diff
+        diff_mins = diff / 60
+        log_print(paste0("Fine tune: ", diff_secs, " s | approx ", diff_mins, "min" ), debug_group = 'force')
+        log_print(paste0("Fine tune Python single shots time: ", t_shots, "s" ), debug_group = 'force')
+        log_print(paste0("Fine tune Python total shot time: ", t_shot, "s" ), debug_group = 'force')
+        log_print(paste0("Fine tune Python single eval steps time: ", t_shots, "s" ), debug_group = 'force')
+        log_print(paste0("Fine tune Python total eval time: ", t_shot, "s" ), debug_group = 'force')
+        log_print(paste0("Fine tune Python single shots time: ", t_shots, "s" ), debug_group = 'force')
+        log_print(paste0("Fine tune eval results pre-tune: ", eval_results_pre, "s" ), debug_group = 'force')
+        log_print(paste0("Fine tune eval results post-tune: ", eval_results_post, "s" ), debug_group = 'force')
+        
+        log_to_file(paste0("Fine tune eval results pre-tune: ", eval_results_pre, "s" ), TRUE, LOG_PATH)
+        log_to_file(paste0("Fine tune eval results post-tune: ", eval_results_post, "s" ), TRUE, LOG_PATH)
+        update_play_fine_tune_button()
+        allow_update_embs(FALSE)
+        embs_pre <- embs() ### Eliminar. Puesto para depurar
+        log_to_file(embs_pre, TRUE, "embs_pre")
+
+        ## ---- Revisando reactividad prjs ----
+        prjs(NULL)
+        embs(NULL)
+        embs_complete_cases(NULL)
+        enable_disable_embs()
+        ## ----                            ----
+
+        removeModal()
     })
   
     observe({
@@ -1668,21 +1703,6 @@ shinyServer(function(input, output, session) {
             flag = ifelse(input$cpu_flag == "CPU", TRUE, FALSE) 
         } else { flag = TRUE }
         flag
-    })
-
-    umap_kwargs <- reactive({
-        dict(
-            random_state = as.integer(input$prj_random_state), 
-            n_neighbors = input$prj_n_neighbors,
-            min_dist = input$prj_min_dist
-        )
-    })
-
-    pca_kwargs <- reactive({
-        dict(
-            random_state = as.integer(input$pca_random_state),
-            n_components = as.integer(input$pca_n_components)
-        )
     })
 
     embs_complete_cases_comp <- function(){
@@ -1761,15 +1781,21 @@ shinyServer(function(input, output, session) {
         )
         log_print("--> prjs_pca_umap", debug_group = 'main')
         on.exit({log_print("prjs_pca_umap -->", debug_group = 'main')})
+        embs <- embs_complete_cases()
+        log_to_file(embs, TRUE, "embs_post" ) ###Eliminar, puesto para depurar
         res <- dvats$get_PCA_UMAP_prjs(
-            input_data  = embs_complete_cases(), 
+            input_data  = embs, 
             cpu         = cpu_flag(), 
             verbose     = as.integer(1),
-            pca_kwargs  = dict(random_state= as.integer(input$prj_random_state)),
+            pca_kwargs  = dict(
+                random_state = as.integer(input$pca_random_state),
+                n_components = as.integer(input$pca_n_components)
+            ),
             umap_kwargs = dict(
-                random_state= as.integer(input$prj_random_state), 
-                n_neighbors = input$prj_n_neighbors, 
-                min_dist    = input$prj_min_dist
+                random_state    = as.integer(input$prj_random_state), 
+                n_neighbors     = input$prj_n_neighbors, 
+                min_dist        = input$prj_min_dist, 
+                n_components    = as.integer(2)
             )
         )
         res
@@ -1956,7 +1982,10 @@ shinyServer(function(input, output, session) {
             flush.console()
             log_print(
                 paste0(
-                    "Reactive tsdf | Execution time: ", t_1 - t_0, " seconds | df ~ ", dim(df),
+                    "Reactive tsdf | Execution time: ", 
+                    t_1 - t_0, 
+                    " seconds | df ~ ", 
+                    paste(dim(df), collapse=', '),
                     debug_group = 'time'
                 )
             )
@@ -2173,7 +2202,8 @@ shinyServer(function(input, output, session) {
                 colour_palette <- c("#8B0000", "#00008B")
             } else if (num_labels <= 9) {
                 # Tres o más clusters pero menos de 9, usa la paleta Set1 de colores distintivos
-                colour_palette <- brewer.pal(num_labels, "Set1")
+                #colour_palette <- brewer.pal(num_labels, "Set1")
+                colour_palette <- brewer.pal(num_labels, "Dark2")
             } else {
                 # Más de 9 clusters, usa colores aleatorios vibrantes
                 colour_palette <- distinctColorPalette(num_labels)
@@ -2286,7 +2316,7 @@ shinyServer(function(input, output, session) {
         log_print(paste0("ts_plot_base | tail tsdf: ", tail(tsdf_xts)), debug_group = 'tmi')
         ts_plt = dygraph(
                 tsdf_xts,
-                width="100%", height = "400px"
+                width="1100px", height = "400px"
             ) %>%
                 dyRangeSelector(c(start_date, end_date)) %>% 
                 dyHighlight(hideOnMouseOut = TRUE) %>%
@@ -2304,19 +2334,56 @@ shinyServer(function(input, output, session) {
         ts_plt
     })
 
+    process_prjs_object <- reactive({
+        log_print("--> process_prjs_object", debug_group = 'debug')
+        on.exit({log_print("process_prjs_object-->", debug_group = 'debug');})
+        prjs <- prj_object()
+        #log_print(head(prjs), debug_group = 'debug')
+        # Get current rownames 
+        log_print(
+            paste0("process_prjs_object | Rownames pre [", paste(rownames(prjs), collapse = ', '), "]"),
+            debug_group = 'debug'
+        )
+        rn <- rownames(prjs)
+        missing_names <- which(is.na(rn) | rn == "")
+        # Assign a name to each missing position
+        rn [missing_names] <- paste0("dim_", missing_names-1)
+        log_print(
+            paste0("process_prjs_object | rn [", paste(rn, collapse = ', '), "]"),
+            debug_group = 'debug'
+        )
+        # Reassign names to dataframe 
+        rownames(prjs) <-rn
+        paste0("process_prjs_object | Rownames after [", paste(rownames(prjs), collapse = ', '), "]")
+        #log_print(head(prjs), debug_group = 'debug')
+        prjs
+    })
+
     embedding_ids <- reactive({
-        req(length(prj_object()>0))
         log_print("--> embedding idx", debug_group = 'debug')
-        on.exit({log_print("embedding idx -->", debug_group = 'debug');})
-        bp <- brushedPoints(
-            prj_object(), 
-                input$projections_brush, 
+        bp_indices <- NULL
+        log_print(paste0("length: ", length(prj_object())))
+        if (length(prj_object()>0)){
+            #prjs <- process_prjs_object()
+            prjs <- prj_object()
+            on.exit({log_print("embedding idx -->", debug_group = 'debug');})
+            # Building projections selected points object
+            bp <- brushedPoints(
+                prjs, #Projections
+                input$projections_brush, #Selected points
                 allRows = TRUE
             ) 
-        bp_indices <- bp %>% rownames_to_column("index")   %>% 
+            # Check rownames for debugging errors. Comment when fixed (the 'if' was added to avoid this error)
+            log_print("embedding_idx | ROWNAMES | ", debug_group = 'debug')
+            paste0("embedding_idx | ROWNAMES | [", paste(rownames(bp), collapse = ', '), "]")
+            # Get the indexes of the points within the projections point list
+            bp_indices <- bp %>% rownames_to_column("index") %>% 
                 dplyr::filter(selected_ == TRUE)        %>% 
                 pull(index)                             %>% 
                 as.integer
+        }
+        # Returns NULL if no point have been computed in projections
+        # Returns the indexes of the points selected within the projections plot
         bp_indices
     })
 
@@ -2391,7 +2458,7 @@ shinyServer(function(input, output, session) {
         # Calculate windows if conditions are met (if embedding_idxs is !=0, that means at least 1 point is selected)
         log_print("ts_plot | Before if", debug_group = 'debug')
         if (
-                ! is.null(embedding_ids()) 
+                ! is.null(embedding_ids())
             &&  (length(embedding_ids())!=0) 
             &&  isTRUE(input$plot_windows)
         ) {
@@ -2403,8 +2470,16 @@ shinyServer(function(input, output, session) {
             log_print(paste0("ts_plot || Reduced ", reduced_window_list), debug_group = 'tmi')
             log_print(paste0("ts_plot || sd_id ", start_indices), debug_group = 'tmi')
             log_print(paste0("ts_plot || ed_id ", end_indices), debug_group = 'tmi')
-
+        
             if (!is.na(start_indices) && !is.na(end_indices)) {
+                if (input$time_all){
+                    log_print(paste0("start_indices before: ", start_indices))
+                    log_print(paste0("end_indices before: ", end_indices))
+                    start_indices = 1
+                    end_indices = nrow(tsdf())
+                    log_print(paste0("start_indices after: ", start_indices))
+                    log_print(paste0("end_indices after: ", end_indices))
+                }
                 view_size = end_indices-start_indices+1
                 max_size = 10000
 
@@ -2620,14 +2695,17 @@ shinyServer(function(input, output, session) {
             geom_point(
                 shape = 21, 
                 alpha = config_style$point_alpha, 
-                size = config_style$point_size
+                size = config_style$point_size,
+                stroke = 2
             ) + 
             scale_shape(solid = FALSE) +
             guides() + 
-            scale_fill_manual(values = c("TRUE" = "green", "FALSE" = "NA")) +
-            coord_cartesian(xlim = ranges$x, ylim = ranges$y, expand = TRUE) +
+            scale_fill_manual(values = c("TRUE" = "green", "FALSE" = "black")) + #black -> NA puesto como black para el paper para ganar nitidez en los puntos
+            #coord_cartesian(xlim = ranges$x, ylim = ranges$y, expand = TRUE) +
+            coord_fixed(ratio = as.numeric(input$pp_ratio), xlim = ranges$x, ylim = ranges$y, expand = TRUE, clip = "on") + # Añadido para asegurar la relación de aspecto
             theme_void() + 
-            theme(legend.position = "none")
+            theme(legend.position = "none") 
+            
         return(plt)
     }
 
@@ -2697,7 +2775,9 @@ shinyServer(function(input, output, session) {
         )
         # Prepare the column highlight to color data
         if (!is.null(input$ts_plot_dygraph_click)) {
-            selected_ts_idx = which(ts_plot()$x$data[[1]] == input$ts_plot_dygraph_click$x_closest_point)
+            selected_ts_idx = which(
+                ts_plot()$x$data[[1]] == input$ts_plot_dygraph_click$x_closest_point
+            )
             projections_idxs = tsidxs_per_embedding_idx() %>% map_lgl(~ selected_ts_idx %in% .)
             prjs_$highlight = projections_idxs
         } else {
@@ -2963,7 +3043,12 @@ shinyServer(function(input, output, session) {
     })
 
     output$proposed_wlen <- renderText({
-        paste0("Proposed window sizes: [", paste(proposed_wlen(), collapse = ', '), "]")
+        format_sizes(proposed_wlen())
+        #paste0("Proposed window sizes: [", paste(proposed_wlen(), collapse = ', '), "]")
+    })
+
+    output$log_path <- renderText({
+        paste0("Log path: ", LOG_PATH)
     })
 
 })

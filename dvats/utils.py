@@ -7,7 +7,7 @@ __all__ = ['print_flush', 'styled_print', 'funcname', 'Mssg', 'generate_TS_df', 
            'show_sequence', 'plot_with_dots', 'Interpolator', 'PAATransformer', 'DownsampleError', 'DivisorsError',
            'divisors', 'downsample_propose_crop_', 'downsample', 'find_dominant_window_sizes_list_single_old',
            'select_separated_sizes', 'find_dominant_window_sizes_list_single', 'group_similar_sizes',
-           'group_similar_sizes_', 'find_dominant_window_sizes_list']
+           'group_similar_sizes_', 'find_dominant_window_sizes_list', 'WindowedDataset']
 
 # %% ../nbs/utils.ipynb 3
 ## -- Classes & types
@@ -1046,6 +1046,7 @@ def find_dominant_window_sizes_list_single(
         nsizes       : int               = 1,
         offset       : float             = 0.05, 
         min_distance : int               = 1,    # Asegurar distancia mínima entre tamaños
+        min_window   : int               = 1,
         # Print options
         mssg         : Mssg              = Mssg()
     ) -> List[int]:
@@ -1099,13 +1100,22 @@ def find_dominant_window_sizes_list_single(
     
     mssg.print(f"Find and return valid window_sizes | ... 2 ... {idx}")
 
+    valid_window_sizes = [ s for s in valid_window_sizes if s >= min_window]
+
     # Ensure sizes separated at least at "min_distance" 
     sizes = select_separated_sizes(valid_window_sizes, min_distance, nsizes)
 
     # If no valid window sizes are found, return the first from sorted list
     if not sizes:
         mssg.print(f"Find and return valid window_sizes | ... 2a ... {nsizes}")
-        sizes = sorted_window_sizes[0][:nsizes]
+        try:
+            sizes = sorted_window_sizes[0][:nsizes]
+        except Exception as e:
+            print(f"Failed getting {nsizes} sizes from {sorted_window_sizes[0]}, trying directly in sorted_window_sizes | Error: {e}.")
+            try:
+                sizes = sorted_window_sizes[:nsizes]
+            except Exception as e: 
+                print(f"Failed getting {nsizes} sizes from {sorted_window_sizes} | error: {e}")
     else:
         mssg.print(f"Find and return valid window_sizes | ... 2b ... {nsizes}")
     mssg.level -= 1
@@ -1186,6 +1196,7 @@ def find_dominant_window_sizes_list(
         nsizes          : int   = 1,
         offset          : float = 0.05, 
         min_distance    : int   = 1,
+        min_window      : int   = 1,
         mssg            : Mssg  = None,
         verbose         : int   = 0
     ) -> List [ int ]:
@@ -1197,7 +1208,7 @@ def find_dominant_window_sizes_list(
         func = mssg.function 
     mssg.initial_(f"Find_dominant_window_sizes_list")
     if len(X.shape) == 1: 
-        sizes = find_dominant_window_sizes_list_single(X,nsizes,offset, min_distance, mssg)
+        sizes = find_dominant_window_sizes_list_single(X,nsizes,offset, min_distance, min_window, mssg)
     else: 
         if ( isinstance(X, pd.DataFrame ) ): X = X.values
         mssg.print( f"X ~ {X.shape}")
@@ -1205,7 +1216,7 @@ def find_dominant_window_sizes_list(
         vars_sizes = []
         for var in range( X.shape[1] ):
             mssg.print( f"Get sizes for var {var}")
-            var_sizes = find_dominant_window_sizes_list_single(X[:, var], nsizes, offset, min_distance, mssg = mssg)
+            var_sizes = find_dominant_window_sizes_list_single(X[:, var], nsizes, offset, min_distance, min_window, mssg = mssg)
             vars_sizes.append(var_sizes)
             mssg.print(f"Get sizes for var {var} | {var_sizes}")
         mssg.level -= 1
@@ -1336,3 +1347,146 @@ def _set_mssg(
             verbose = verbose
         ) 
     return mssg
+
+# %% ../nbs/utils.ipynb 107
+from typing import Iterator
+from einops import rearrange
+class WindowedDataset:
+    def __init__(
+        self, 
+        dataset           : pd.DataFrame, 
+        window_sizes      : List[int], 
+        validation_percent: float = 0.3, 
+        training_percent  : float = 1.0,
+        batch_size        : int = 8,
+        device            : str = "cpu",
+        stride            : int = 1,
+        allow_incomplete  : bool = True
+    ):
+        print("Initialize Windowed Dataset")
+        """
+        Creates a random-size windowed dataset that yields batches dynamically in PyTorch tensors.
+        """
+        self.dataset            = torch.tensor(dataset.values, dtype=torch.float32, device=device)
+        self.window_sizes       = window_sizes
+        self.validation_percent = validation_percent
+        self.training_percent   = training_percent
+        self.batch_size         = batch_size
+        self.device             = device  # 'cpu' o 'cuda'
+        self.stride             = stride
+        self.allow_incomplete   = allow_incomplete
+        self.valid_size         = 0
+        self.train_size         = 0
+        # División del dataset en entrenamiento y validación
+        self.split()
+        self.train_rws          = []
+        self.valid_rws          = []
+
+    def split(self, pct_full: bool = True):
+        """
+        Splits the dataset into training (initial part) and validation (final part).
+        """
+        dataset_size = len(self.dataset)
+        #print("total: ", dataset_size)
+        self.val_size = int(np.ceil(dataset_size * self.validation_percent))
+        #print(f"Validation: {self.validation_percent}*{dataset_size} = {self.val_size}")
+        if pct_full:
+            self.train_size = int(np.floor(dataset_size*self.training_percent))
+        else:
+            self.train_size = int(np.ceil((dataset_size - self.val_size) * self.training_percent))
+        #print(f"Training: {self.training_percent}*({dataset_size}-{self.val_size}) = {self.train_size}")
+        if self.val_size <= 0 or self.train_size <= 0:
+            raise ValueError("Invalid validation/training percentage")
+        # Start indices for training and validation datasets
+        self.train_start = 0
+        self.val_start   = len(self.dataset) - self.val_size
+
+    def _get_rws (self, type_ = 'train', regenerate : bool = False):
+        rws = None
+        match type_:
+            case 'train':
+                self.train_rws = [] if regenerate else self.train_rws
+                rws = self.train_rws
+            case 'valid':
+                self.valid_rws = [] if regenerate else self.valid_rws
+                rws = self.valid_rws
+            case _:
+                raise ValueError("Invalid type for WindowedDataset type")
+        return rws
+    def generate_batches(self, start_idx: int, size: int, return_ids = False, type_ = 'train', regenerate = False) -> Iterator[torch.Tensor]:
+        """
+        Generates batches dynamically using PyTorch tensors.
+        Yields batches with random window sizes.
+        """
+        #print(f"Generate {type_} batches ")
+        available = size    
+        current_idx = start_idx
+        #print(f"available {available} | current {current_idx} | window_sizes {self.window_sizes}")
+        min_available = min(self.window_sizes)
+        if not self.allow_incomplete:
+            #print(f"batch * window = {self.batch_size} * {min(self.window_sizes)} = {self.batch_size * min(self.window_sizes)}")
+            min_available = self.batch_size * min(self.window_sizes)
+        nb = 0
+        rws = self._get_rws(type_, regenerate)
+        #print(f"Previous window sizes rws: {rws}")
+        
+        compute_rws = ( len(rws) == 0 )
+        while available >= min_available:
+            #print(f"available {available} | current {current_idx}")
+            batch = []
+            bs = 0  # Batch size
+            if compute_rws:
+                window_size = np.random.choice(self.window_sizes)
+                rws.append(window_size)
+                #print(f"Append {window_size}")
+            else:
+                window_size = rws[nb]
+                nb += 1
+            if return_ids: batch_indices = []
+            while bs < self.batch_size and available >= window_size:
+                window = self.dataset[current_idx : current_idx + window_size]
+                batch.append(window)
+                # Mover el índice
+                #current_idx += window_size
+                current_idx += self.stride
+                available -= self.stride
+                bs += 1  
+                if return_ids: batch_indices.append((current_idx, current_idx + window_size))
+            #print(f"Batch~{len(batch)} | bs {bs}")f
+            if bs > 0  and (bs == self.batch_size or self.allow_incomplete):
+                batch_tensor = torch.stack(batch) # Convert to tensor
+                batch_tensor = rearrange(batch, "b w f -> b f w")
+                if return_ids:
+                    yield batch_tensor, batch_indices
+                else:
+                    yield batch_tensor
+
+    def train_batches(self, return_ids = False) -> Iterator[torch.Tensor]:
+        """ Returns training batches dynamically as PyTorch tensors. """
+        #print("Training batches")
+        return self.generate_batches(self.train_start, self.train_size, return_ids, 'train', False)
+
+    def valid_batches(self, return_ids = False) -> Iterator[torch.Tensor]:
+        """ Returns validation batches dynamically as PyTorch tensors. """
+        #print("Validation batches")
+        return self.generate_batches(self.val_start, self.val_size, return_ids, 'valid', False)
+    
+    def num_batches(self, type_ = 'train'):
+        batches = 0
+        match type_:
+            case 'train':
+                if (self.train_size > 0):
+                    batches = self.train_size
+                else:
+                    batches         = sum(1 for _ in self.train_batches())
+                    self.train_size = batches
+            case 'valid':
+                if (self.valid_size > 0):
+                    batches = self.valid_size
+                else:
+                    batches         = sum(1 for _ in self.valid_batches())
+                    self.valid_size = batches
+            case _:
+                raise ValueError("Invalid type for WindowedDataset type")
+        return batches
+

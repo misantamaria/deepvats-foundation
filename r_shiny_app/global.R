@@ -1,13 +1,13 @@
 # Dependencies
-source("./dependencies.R")
+source("./dependencies.R", encoding = "utf-8")
 ## -- Un comment for printing shiny logs
 #options(shiny.trace = TRUE, shiny.loglevel = "DEBUG")
 #options(shiny.error = browser, shiny.sanitize.errors = FALSE, shiny.fullstacktrace = TRUE)
 
 # Logs handling and configuration
-source("./lib/global/wandb.R")
-source("./lib/global/logs.R")
-source("./lib/global/plots.R")
+source("./lib/global/wandb.R", encoding = "utf-8")
+source("./lib/global/logs.R", encoding = "utf-8")
+source("./lib/global/plots.R", encoding = "utf-8")
 ##########
 # CONFIG #
 ##########
@@ -23,8 +23,8 @@ DEFAULT_VALUES = list(
   min_cluster_size_hdbscan          = as.integer(100),
   min_samples_hdbscan               = as.integer(15),
   cluster_selection_epsilon_hdbscan = 0.08,
-  path_line_size                    = 0.08,
-  path_alpha                        = 0.25,
+  path_line_size                    = 0.5, # 0.08,
+  path_alpha                        = 0.5, # 0.25,
   point_alpha                       = 1, 
   point_size                        = 1.25 
 )
@@ -32,9 +32,9 @@ DEFAULT_VALUES = list(
 WANDB_ENTITY  = Sys.getenv("WANDB_ENTITY")
 WANDB_PROJECT = Sys.getenv("WANDB_PROJECT")
 
-##############################################
+###################################
 # RETRIEVE WANDB RUNS & ARTIFACTS #
-##############################################
+###################################
 
 api <- wandb$Api()
 encs_l_path <- path.expand("~/data/r_shiny_app_logs/encs_l.pickle")

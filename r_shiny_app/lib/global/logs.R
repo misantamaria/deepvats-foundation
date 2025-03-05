@@ -14,8 +14,8 @@ header <-"r_shiny_app_logs"
 id_file <- file.path(data_path, header, "execution_id")
 
 ### Debug variables
-DEBUG_LEVEL <- 11 # Logged Group >= DEBUG_LEVEL
-FILE_FLAG   <- FALSE
+DEBUG_LEVEL <- 15 # Logged Group >= DEBUG_LEVEL
+FILE_FLAG   <- TRUE
 LOG_PATH    <- ""
 LOG_HEADER  <- ""
 DEBUG_GROUPS<- list (
@@ -103,7 +103,7 @@ log_print   <- local({
     log_header    = LOG_HEADER,
     debug_level   = DEBUG_LEVEL,
     debug_group   = 'generic',
-    add_header    = FALSE, ### RESTAURAR A TRUE. ESTÁ A FALSE PARA FACILITARME LA DEPURACIÓN AHORA
+    add_header    = TRUE,
     max_chars     = MAX_CHARS
   ) {
       debug_group_id = DEBUG_GROUPS[[debug_group]]
@@ -120,7 +120,7 @@ log_print   <- local({
           )
           formated_mssg <- message_split(formated_mssg, max_chars)
           cat(
-            paste(formated_mssg, collapse = paste0("\n ",time, " [", MESSAGE_ID, "] ")), 
+            paste(formated_mssg, collapse = paste0("\n ", time, " [", MESSAGE_ID, "] ")), 
             collapse = ''
           )
           log_to_file(formated_mssg, file_flag, file_path)

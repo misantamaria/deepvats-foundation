@@ -5,8 +5,11 @@
 ###############
 
 # -- Embeddings aesthetics -- #
-
+ratio_text <- function(id){
+  textInput("pp_ratio", "Set ratio:", value = 1)
+}
 path_line_selector <- function(id){
+  print(paste0("---- |||| path_line_size ||| ---", DEFAULT_VALUES$path_line_size))
   sliderInput(
     "path_line_size", 
     label = "path_line_size", 
@@ -15,6 +18,7 @@ path_line_selector <- function(id){
   )
 }
 path_alpha_selector <- function(id){
+  print(paste0("---- |||| path_alpha ||| ---", DEFAULT_VALUES$path_alpha))
   sliderInput(
     "path_alpha", 
     label = "path_alpha",
@@ -25,15 +29,17 @@ path_alpha_selector <- function(id){
 point_alpha_selector <- function(id){
   print(paste0("Default Values: ", paste(DEFAULT_VALUES, collapse = ', ')))
   print(paste0("---- |||| point_alpha ||| ---", DEFAULT_VALUES$point_alpha))
-  sliderInput(
+  slider <- sliderInput(
     "point_alpha", 
     label = "point_alpha",
-    value = DEFAULT_VALUES$point_alpha, 
+    value = as.numeric(DEFAULT_VALUES$point_alpha), 
     min=0, max=1, step = 0.01
   )
   print(paste0("---- |||| point_alpha ||| ---", DEFAULT_VALUES$point_alpha))
+  slider
 }
 point_size_selector <- function(id) {
+  print(paste0("---- |||| point_size_selector ||| ---", DEFAULT_VALUES$path_line_size))
   sliderInput(
     "point_size", 
     label = "point_size",
@@ -62,6 +68,7 @@ embeddings_aesthetics <- function(id){
       numericInput("embedding_plot_height", label = "Height",value =400),
       hr(),
       tags$b("Configure aestethics"),
+      ratio_text("ratio_text"),
       path_line_selector("path_line_selector"),
       path_alpha_selector("path_alpha_selector"),
       point_alpha_selector("point_alpha_selector"),
@@ -111,7 +118,9 @@ original_data_plot_controllers <- function(id){
       circle = FALSE, status = "primary", size = "xs",
       icon = shiny::icon("gear"), width = "300px",
       tooltip = tooltipOptions(title = "Configure the TS appearance"),
-      inputId = "ts_config"
+      inputId = "ts_config",
+      hr(),
+      checkboxInput("time_all", "Show full time", value = TRUE)
     )
   )
 }
@@ -119,9 +128,9 @@ original_data_plot <- function(id){
   ns <- NS(id)
   fluidRow(
     column(12,
-      dygraphOutput("ts_plot_dygraph") %>% withSpinner(),
-      plotOutput("windows_plot"),
-      uiOutput("windows_text")
+      dygraphOutput("ts_plot_dygraph", width = "100%", height = "400px") %>% withSpinner(),
+      plotOutput("windows_plot", width="100%", height = "200px"),
+      uiOutput("windows_text", width="100%", height="400px")
     )
   )
 }
@@ -172,7 +181,9 @@ embeddings_tabUI <- function(id) {
         column(3)
       ),
       fluidRow(
-        uiOutput("projections_plot_ui")
+        column(11, 
+          uiOutput("projections_plot_ui")
+        )
       )
     ),
     fluidRow(h3("Original data")),

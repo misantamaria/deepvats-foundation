@@ -15,8 +15,9 @@ __all__ = ['ENCODER_EMBS_MODULE_NAME', 'MAELossFlat', 'EncoderInput', 'LRSchedul
            'set_train_and_eval_dataloaders', 'fine_tune_moment_compute_loss_check_sizes_', 'moment_compute_loss',
            'fine_tune_moment_eval_preprocess', 'get_mask_moment', 'get_mask_tsai', 'check_batch_masks', 'check_mask',
            'moment_set_masks', 'fine_tune_moment_eval_step_', 'fine_tune_moment_eval_',
-           'fine_tune_moment_train_loop_step_', 'config_optim', 'fine_tune_moment_train_',
-           'prepare_train_and_eval_dataloaders', 'fine_tune_moment_single_', 'fine_tune_moment_', 'fit_fastai',
+           'fine_tune_moment_eval_mix_windows_', 'fine_tune_moment_train_loop_step_', 'config_optim',
+           'fine_tune_moment_train_', 'prepare_train_and_eval_dataloaders', 'fine_tune_moment_single_',
+           'fine_tune_moment_train_mix_windows_', 'fine_tune_moment_mix_windows', 'fine_tune_moment_', 'fit_fastai',
            'fine_tune_mvp_single_', 'fine_tune_mvp_', 'configure_optimizer_moirai', 'get_enc_embs_moirai_',
            'get_dist_moirai_', 'fine_tune_moirai_eval_step_', 'fine_tune_moirai_eval_',
            'fine_tune_moirai_train_loop_step_', 'fine_tune_moirai_train_', 'fine_tune_moirai_single_',
@@ -124,7 +125,11 @@ class EncoderInput:
 
     @property
     def size(self):
-        if self._data is not None and ( self._update_size or self._size is None or self._size == 0):
+        if  ( 
+                self._data is not None 
+            and ( self._update_size or self._size is None or self._size == 0) 
+            and self._data.__class__ != ut.WindowedDataset
+        ):
             self._size          = len(self._data)
             self._update_size   = False
             self._size,_ = ut._check_value(self._size, 0, "_size", int)
@@ -138,7 +143,8 @@ class EncoderInput:
     def shape(self) -> Tuple[int, ...]:
         if (
                 self._data is not None and 
-                ( self._update_shape or self._shape is None or self._shape == 0 )
+                ( self._update_shape or self._shape is None or self._shape == 0 ) and
+                not self._data.__class__ == ut.WindowedDataset
         ):
             try: 
                 self._shape     = self._data.shape
@@ -148,15 +154,16 @@ class EncoderInput:
                 self._shapes = [ self._data[i].shape for i in range(len(self._data))]
             self._update_shape = False
         elif self._update_shape: 
-            self._shape = 0,
-            self._shapes = []
-            self._update_shape = True
+            self._shape         = 0
+            self._shapes        = []
+            self._update_shape  = True
         return self._shape
     @property
     def shapes(self) -> List [ Tuple [ int, ... ]]:
         if (
             self._data is not None and 
-            ( self._update_shape or self._shapes is None or self._shapes ==[])
+            ( self._update_shape or self._shapes is None or self._shapes ==[]) and 
+            not self._data.__class__ == ut.WindowedDataset
         ):
             try: 
                 self._shape     = self._data.shape
@@ -166,7 +173,7 @@ class EncoderInput:
                 self._shapes    = [ self._data[i].shape for i in range(len(self._data))]
             self._update_shape  = False
         elif self._update_shape: 
-            self._shape         = 0,
+            self._shape         = 0
             self._shapes        = []
             self._update_shape  = True
         return self._shapes
@@ -277,8 +284,11 @@ class Encoder():
     best_epoch          : int               = -1
     best_loss           : int               = np.inf
     best_model_state                        = None
-    eval_indices_dict     : AttrDict        = None
+    eval_indices_dict   : AttrDict          = None
     ws                  : int               = None #Current window size
+    seed                : int               = None
+    original_cudnn_benchmark                = None
+    original_cudnn_deterministic            = None
     def __post_init__(self):
         self.model          , _ = ut._check_value(self.model, None, "model", [ MOMENTPipeline, Learner, moirai.MoiraiModule ], True, False, False, mssg = self.mssg)
         self.model              = self.set_model_(self.model)
@@ -300,6 +310,9 @@ class Encoder():
         self.time_flag      , _ = ut._check_value(self.time_flag, False, "time_flag", bool,  mssg = self.mssg)
         self.show_plot      , _ = ut._check_value(self.show_plot, False, "show_plot", bool, mssg = self.mssg)
         self.window_sizes       = [] if self.window_sizes is None else self.window_sizes
+        self.seed           , _ = ut._check_value(self.seed, None, "seed", int, True, True, False, self.mssg)
+        self.original_cudnn_benchmark       = None
+        self.original_cudnn_deterministic   = None
     @property
     def metrics_names(self):
         self._metrics_names = self.metrics_dict.keys() if self.metrics_dict else None
@@ -342,7 +355,32 @@ class Encoder():
             except:
                 self.fine_tune_ = None
         return self.model
+    def _set_seed_(self, seed: int = 42):
+        self._save_cuda_state_()
+        self.seed = seed
+        # Ensure same seed
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+        # Ensure determinism in each function
+        torch.backends.cudnn.deterministic  = True
+        # Ensure the same function is allways used
+        torch.backends.cudnn.benchmark      = False
+        self.mssg.print_error(f"Changing benchmark to False")
+        self.mssg.print_error(f"Changing deterministic to True")
     
+    def _save_cuda_state_(self):
+        self.original_cudnn_benchmark       = torch.backends.cudnn.benchmark
+        self.original_cudnn_deterministic   = torch.backends.cudnn.deterministic
+        self.mssg.print_error(f"Saving benchmark {self.original_cudnn_benchmark}")
+        self.mssg.print_error(f"Saving deterministic {self.original_cudnn_deterministic}")
+
+    def _restore_cuda_(self):
+        if self.original_cudnn_benchmark is None or self.original_cudnn_deterministic is None:
+            raise ValueError("Remember to save cuda state using _save_cuda_state_ before trying to restore it.")
+        torch.backends.cudnn.benchmark      = self.original_cudnn_benchmark
+        torch.backends.cudnn.deterministic  = self.original_cudnn_deterministic 
+
     def get_splits_(self, n_sample: int = None):
         self.mssg.initial_(ut.funcname())
         #TODO: add checks for datatype to ensure the dataset is not already windowed
@@ -395,6 +433,8 @@ class Encoder():
         raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
     def set_random_dataset(self):
         raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
+    def fine_tune_moment_mix_windows(self):
+        raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
     #--- MVP
     def fine_tune_mvp_single_(self):
         raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
@@ -429,6 +469,10 @@ class Encoder():
     def show_eval_stats(self):
         raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
     def fine_tune_moment_eval_(self):
+        raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
+    def fine_tune_moment_eval_mix_windows_(self):
+        raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
+    def fine_tune_moment_train_mix_windows_(self):
         raise NotImplementedError(f"Encoder.{ut.funcname()} not yet implemented")
 
 # %% ../nbs/encoder.ipynb 14
@@ -916,6 +960,7 @@ def moment_safe_forward_pass(
     self.mssg.print(f"Device {device} | mask device~{mask.shape}: {mask.device if mask is not None else 'None'}")
     self.mssg.print(f"Device {device} | batch~{batch.shape} device: {batch.device}")
     # Compute the output and raise or not errors depending on the configuration for the training loop
+    output = None
     success = False
     try:
         #--- Añadidos comentarios para revisar el uso de CUDA (quitar el _error y aumentar verbose cuando se termine la depuración)
@@ -929,7 +974,7 @@ def moment_safe_forward_pass(
         mask        = mask.float()
         output  = self.model(
             x_enc       = batch, 
-            input_mask = input_mask, 
+            input_mask  = input_mask, 
             mask        = mask
         )
         success = True
@@ -937,18 +982,19 @@ def moment_safe_forward_pass(
         traceback.print_exc()
         self.mssg.print("Error computing Moment forward pass.")
         success = False
-        if not continue_if_fail: raise
+        if not continue_if_fail: raise ValueError("Error computing Moment forward pass.")
     # Print error message if failed and continue_if_fail = True
     if not success:
-        mssg = "Sure eval moment execution failed."
+        mssg = "Error computing safe moment forward pass."
         self.mssg.print_error(mssg)
         self.mssg.print_error(f"Device {device} | input_mask~{input_mask.shape} device: {input_mask.device if input_mask is not None else 'None'}")
         self.mssg.print_error(f"Device {device} | mask device~{mask.shape}: {mask.device if mask is not None else 'None'}")
         self.mssg.print_error(f"Device {device} | batch~{batch.shape} device: {batch.device}")
-        raise ValueError(mssg)
+        traceback.print_exc()
+        if not continue_if_fail: raise ValueError(mssg)#No debería llegar aquí
     else: 
        self.mssg.print(f"Computation done | output is None? {output is None}")
-    # --- Recompose mssg
+    # --- Restore mssg
     self.mssg.final()
     self.mssg.level     -= 1
     self.mssg.function  = func
@@ -2032,6 +2078,10 @@ def windowed_dataset(
     window_sizes_offset             : int           = 0.05,
     windows_min_distance            : int           = 1,
     full_dataset                    : bool          = False,
+    mix_windows                     : bool          = False,
+    validation_percent              : float         = 0.3,
+    training_percent                : float         = 1.0,
+    cpu                             : bool          = False,
     mssg                            : ut.Mssg       = ut.Mssg()
 ): 
     stride = 1 if stride is None else stride 
@@ -2043,39 +2093,56 @@ def windowed_dataset(
     mssg.level += 1
     mssg.initial(ut.funcname())
     dss = []
+    if window_sizes is None or n_window_sizes > len(window_sizes):
+        mssg.print("X is a DataFrame | Selecting Fourier's dominant frequences")
+        mssg.level += 1
+        # Select Fourier's dominant frequences
+        window_sizes_ = find_dominant_window_sizes_list(
+            X               = X, 
+            nsizes          = n_window_sizes, 
+            offset          = window_sizes_offset, 
+            min_distance    = windows_min_distance,
+            min_window      = 8, # Avoid errors in Moment
+            mssg            = mssg
+        )
+        mssg.level -= 1
+        window_sizes = window_sizes_ if window_sizes is None else list(set(window_sizes + window_sizes_))[:n_window_sizes]
+    if mix_windows:
+        dss = ut.WindowedDataset(
+            dataset             = X,
+            window_sizes        = window_sizes,
+            validation_percent  = validation_percent,
+            training_percent    = training_percent,
+            device              = "cpu" if cpu else torch.cuda.current_device(),
+            stride              = stride
+        )
+        # This line is just for avoiding problems with randomness, ensuring that the windows has already been generated
+        dss_train = dss.num_batches('train')
+        dss_valid = dss.num_batches('valid')
+        mssg.print(f"Train size: {dss_train}")
+        mssg.print(f"Valid size: {dss_valid}")
+        
     if isinstance(X, list):
-        mssg_print("X is a list. Converting to dataFrame")
+        mssg.print("X is a list. Converting to dataFrame")
         X = np.array(X)
         X = pd.DataFrame(X)        
     if ( isinstance(X,pd.DataFrame) or full_dataset): 
         mssg.print(f"X is a DataFrame, X~{X.shape} | window_sizes {len(window_sizes) if window_sizes is not None else 0}, n_window_sizes {n_window_sizes}")
-        if window_sizes is None or n_window_sizes > len(window_sizes):
-            mssg.print("X is a DataFrame | Selecting Fourier's dominant frequences")
-            mssg.level += 1
-            # Select Fourier's dominant frequences
-            window_sizes_ = find_dominant_window_sizes_list(
-                X               = X, 
-                nsizes          = n_window_sizes, 
-                offset          = window_sizes_offset, 
-                min_distance    = windows_min_distance,
-                mssg            = mssg
-            )
-            mssg.level -= 1
-            window_sizes = window_sizes_ if window_sizes is None else list(set(window_sizes + window_sizes_))[:n_window_sizes]
-            mssg.print(f"X is a DataFrame | Window sizes: {len(window_sizes)}", func_name = ut.funcname())
+        mssg.print(f"X is a DataFrame | Window sizes: {len(window_sizes)}", func_name = ut.funcname())
         mssg.print(f"Building the windows")
-        for w in window_sizes:
-            mssg.print(f"w = {w}", verbose_level = mssg.level+1)
-            enc_input, _ = SlidingWindow(window_len = w, stride = stride, get_y=[])(X)
-            dss.append(enc_input)
-            mssg.print(f"w {w} | enc_input~{enc_input.shape} | dss~{len(dss)}",  verbose_level = mssg.level+1, func_name = ut.funcname())
+        if not mix_windows:
+            for w in window_sizes:
+                mssg.print(f"w = {w}", verbose_level = mssg.level+1)
+                enc_input, _ = SlidingWindow(window_len = w, stride = stride, get_y=[])(X)
+                dss.append(enc_input)
+                mssg.print(f"w {w} | enc_input~{enc_input.shape} | dss~{len(dss)}",  verbose_level = mssg.level+1, func_name = ut.funcname())
     else: 
         mssg.print("X is already windowed")
         dss = [X]
-    mssg.print(f"Number of windows: {len(dss)}")
+    if not mix_windows: mssg.print(f"Number of windows: {len(dss)}")
     mssg.final()
     mssg.level -= 1
-    return dss
+    return dss, window_sizes
 
 
 # %% ../nbs/encoder.ipynb 57
@@ -2090,7 +2157,8 @@ def setup_scheduler(
     num_training_steps = num_epochs * len(dl_train) if num_training_steps is None else num_training_steps
     if not self.optim.lr.num_warmup_steps:
         lr_scheduler_num_warmup_steps = lr_scheduler_perc_warmup_steps*num_training_steps
-    lr_scheduler_max_lr = 5 - 10 *self.optim.lr.lr if lr_scheduler_max_lr is None else lr_scheduler_max_lr
+    if lr_scheduler_max_lr is None:
+        lr_scheduler_max_lr = 5 - 10 *self.optim.lr.lr
     if self.optim.lr.flag:
         match self.optim.lr.name:
             case "OneCycleLR": 
@@ -2266,7 +2334,13 @@ def _set_enc_input(
     mssg                            : ut.Mssg,
     # Encoder Input
     ## -- Using all parammeters
-    X                               : Optional [ Union [ List [ List [ List [ float ]]], List [ float ], pd.DataFrame ] ],
+    X                               : Optional [ 
+                                        Union [ 
+                                            List [ List [ List [ float ]]], 
+                                            List [ float ], 
+                                            pd.DataFrame 
+                                        ] 
+                                    ],
     stride                          : Optional [ int ]          = None,
     batch_size                      : Optional [ int ]          = None,
     n_windows                       : Optional [ int ]          = None,
@@ -2280,7 +2354,9 @@ def _set_enc_input(
     windows_min_distance            : Optional [ int ]          = 1,
     full_dataset                    : Optional [ bool ]         = False,
     ## -- Using Type
-    enc_input                       : Optional [ EncoderInput ] = None
+    enc_input                       : Optional [ EncoderInput ] = None,
+    mix_windows                     : bool                      = False,
+    cpu                             : bool                      = False
 ): 
     # Setup mssg
     mssg.level += 1
@@ -2288,10 +2364,10 @@ def _set_enc_input(
     mssg.initial_(func_name = ut.funcname())
     # Go!
     enc_input, _ = ut._check_value(enc_input, None, "enc_input", EncoderInput, True, False, False)
-    mssg.print(f"is none enc_input? {enc_input is None}")
+    mssg.print_error(f"is none enc_input? {enc_input is None}")
     if enc_input is None:
-        mssg.print(f"About to get the windows")
-        enc_input = windowed_dataset(
+        mssg.print_error(f"About to get the windows")
+        enc_input, window_sizes = windowed_dataset(
             X                       = X,
             stride                  = stride,
             window_sizes            = window_sizes,
@@ -2299,9 +2375,13 @@ def _set_enc_input(
             window_sizes_offset     = window_sizes_offset,
             windows_min_distance    = windows_min_distance,
             full_dataset            = full_dataset,
+            mix_windows             = mix_windows,
+            validation_percent      = validation_percent,
+            training_percent        = training_percent,
+            cpu                     = cpu,
             mssg                    = mssg
         )
-        mssg.print(f"About to get the encoder input | windows~{len(enc_input)}", func_name = ut.funcname())
+        mssg.print_error(f"About to get the encoder input", func_name = ut.funcname())
         enc_input = EncoderInput(
             _data               = enc_input, 
             stride              = stride,
@@ -2310,14 +2390,14 @@ def _set_enc_input(
             n_windows_percent   = n_windows_percent,
             validation_percent  = validation_percent,
             training_percent    = training_percent,
-            window_mask_percent = window_mask_percent,
+            window_mask_percent = window_mask_percent
         )
-        mssg.print(f"Enc input obtained | enc_input~{enc_input.shape}")
+        if not mix_windows: mssg.print(f"Enc input obtained | enc_input~{enc_input.shape}")
     mssg.final()
     # Restore mssg
     mssg.function = func
     mssg.level -= 1
-    return enc_input
+    return enc_input, window_sizes
 
 # %% ../nbs/encoder.ipynb 64
 def _set_optimizer(
@@ -2328,7 +2408,8 @@ def _set_optimizer(
     lr                              : float         = 5e-5, #1e-4, 
     lr_scheduler_flag               : bool          = False, 
     lr_scheduler_name               : str           = "linear",
-    lr_scheduler_num_warmup_steps   : int           = None
+    lr_scheduler_num_warmup_steps   : int           = None,
+    lr_scheduler_max_lr             : int           = None
 ):
     # Setup mssg
     func = mssg.function
@@ -2347,6 +2428,7 @@ def _set_optimizer(
                             num_warmup_steps= lr_scheduler_num_warmup_steps
             ),
         )
+        optim.lr.max_lr = lr_scheduler_max_lr
     mssg.final()
     # Restore mssg 
     mssg.function = func 
@@ -2380,6 +2462,7 @@ def _set_encoder(
     lr_scheduler_flag               : Optional [ bool ]             = False, 
     lr_scheduler_name               : Optional [ str ]              = "linear",
     lr_scheduler_num_warmup_steps   : Optional [ int ]              = None,
+    lr_scheduler_max_lr             : Optional [ int ]              = None,
     # Mssg
     ## -- Using all parameters
     verbose                         : Optional[ int ]               = 0, 
@@ -2406,7 +2489,8 @@ def _set_encoder(
     metrics_names                   : Optional [ List [ str ] ]     = None,
     metrics_args                    : Optional [ AttrDict ]         = None,
     metrics_dict                    : Optional [ AttrDict ]         = None,
-    scheduler_specific_kwargs       : Optional [ AttrDict ]         = None
+    scheduler_specific_kwargs       : Optional [ AttrDict ]         = None,
+    mix_windows                     : Optional [ bool ]             = False
 ):
     enc,_ = ut._check_value(enc, None, "enc", Encoder, True)
     
@@ -2421,10 +2505,28 @@ def _set_encoder(
         mssg.both = print_both
         mssg.initial(ut.funcname())
         mssg.print("About to exec _set_enc_input")
-        enc_input = _set_enc_input(mssg, X, stride, batch_size, n_windows, n_windows_percent, validation_percent, training_percent, window_mask_percent, window_sizes, n_window_sizes, window_sizes_offset, windows_min_distance, full_dataset, enc_input)
+        enc_input, window_sizes = _set_enc_input(
+            mssg                = mssg, 
+            X                   = X, 
+            stride              = stride, 
+            batch_size          = batch_size, 
+            n_windows           = n_windows, 
+            n_windows_percent   = n_windows_percent, 
+            validation_percent  = validation_percent, 
+            training_percent    = training_percent, 
+            window_mask_percent = window_mask_percent, 
+            window_sizes        = window_sizes, 
+            n_window_sizes      = n_window_sizes, 
+            window_sizes_offset = window_sizes_offset, 
+            windows_min_distance= windows_min_distance, 
+            full_dataset        = full_dataset,
+            enc_input           = enc_input, 
+            mix_windows         = mix_windows,
+            cpu                 = cpu
+        )
         mssg.print(f"enc_input~{enc_input.shape}")
         mssg.print("About to exec _set_optimizer")
-        optim = _set_optimizer(mssg, optim, criterion, optimizer, lr, lr_scheduler_flag, lr_scheduler_name, lr_scheduler_num_warmup_steps)
+        optim = _set_optimizer(mssg, optim, criterion, optimizer, lr, lr_scheduler_flag, lr_scheduler_name, lr_scheduler_num_warmup_steps, lr_scheduler_max_lr)
         
         if metrics_dict is None and (
                 metrics and metrics_names and metrics_args and 
@@ -2454,6 +2556,9 @@ def _set_encoder(
             metrics_dict                = metrics_dict,
             scheduler_specific_kwargs   = scheduler_specific_kwargs
         )
+        if mix_windows:
+            enc.window_sizes = window_sizes
+
     enc.mssg.final(ut.funcname())
     return enc
 
@@ -2487,7 +2592,10 @@ def fine_tune_moment_compute_loss_check_sizes_(
     mssg.function = func
     return b
 
-# %% ../nbs/encoder.ipynb 68
+# %% ../nbs/encoder.ipynb 69
+from tslearn.metrics import SoftDTWLossPyTorch
+
+# %% ../nbs/encoder.ipynb 70
 def moment_compute_loss(
     self        : Encoder,
     batch, 
@@ -2523,7 +2631,7 @@ def moment_compute_loss(
     # Compute loss
     self.mssg.print(f"Criterion: {self.optim.criterion}")
     # Ensure sizes
-    min_len = min(predictions.shape[2], references.shape[2])
+    min_len     = min(predictions.shape[2], references.shape[2])
     references  = references[:,:,:min_len]
     predictions = predictions[:,:,:min_len]
     ####
@@ -2534,6 +2642,12 @@ def moment_compute_loss(
     self.mssg.print(f"Mask: {mask}")
     observed_mask   = batch_masks * (1-mask)
     self.mssg.print(f"Observed mask: {observed_mask}")
+
+    if isinstance(self.optim.criterion, SoftDTWLossPyTorch):
+        recon_loss = recon_loss.unsqueeze(1)
+        recon_loss = torch.nn.functional.interpolate(recon_loss.unsqueeze(1), size=observed_mask.shape[-1], mode="linear").squeeze(1)
+        recon_loss = recon_loss.squeeze(1)
+        self.mssg.print(f"Reconstruction loss expanded to the original size: {recon_loss}")
     masked_loss     = observed_mask * recon_loss
     loss            = masked_loss.nansum() / (observed_mask.nansum() + 1e-7)
     self.mssg.print(f"Loss type: {type(loss)}")
@@ -2547,7 +2661,7 @@ def moment_compute_loss(
 
 Encoder.moment_compute_loss = moment_compute_loss
 
-# %% ../nbs/encoder.ipynb 69
+# %% ../nbs/encoder.ipynb 71
 def fine_tune_moment_eval_preprocess(
     self        : Encoder,
     predictions : List [ List [ float ]],
@@ -2590,7 +2704,7 @@ def fine_tune_moment_eval_preprocess(
 
 Encoder.fine_tune_moment_eval_preprocess = fine_tune_moment_eval_preprocess
 
-# %% ../nbs/encoder.ipynb 70
+# %% ../nbs/encoder.ipynb 72
 def get_mask_moment(
     batch, batch_masks, r, mssg
 ):
@@ -2677,7 +2791,7 @@ def get_mask_tsai(
     mssg.level -= 1
     return mask
 
-# %% ../nbs/encoder.ipynb 71
+# %% ../nbs/encoder.ipynb 73
 def check_batch_masks(
     batch,
     batch_masks,
@@ -2739,7 +2853,7 @@ def check_mask(
     mssg.level -= 1
     return mask
 
-# %% ../nbs/encoder.ipynb 72
+# %% ../nbs/encoder.ipynb 74
 def moment_set_masks(
     batch, 
     batch_masks,
@@ -2796,7 +2910,7 @@ def moment_set_masks(
     mssg.function = func
     return mask, bms
 
-# %% ../nbs/encoder.ipynb 73
+# %% ../nbs/encoder.ipynb 75
 def fine_tune_moment_eval_step_(
     self : Encoder, 
     batch,
@@ -2810,7 +2924,7 @@ def fine_tune_moment_eval_step_(
     self.mssg.level += 1
     self.mssg.initial(ut.funcname())
     # Setup masks
-    window_size = self.input.shape[2]
+    window_size = batch.shape[2]
     device = "cpu" if self.cpu else torch.cuda.current_device()
     batch_masks = torch.ones((self.input.batch_size, window_size), device = device).long()
     mask, bms = moment_set_masks(
@@ -2824,7 +2938,10 @@ def fine_tune_moment_eval_step_(
         mask_sync           = self.mask_sync
     )
     # -- Model evaluation
+    self.model.eval()
+    self._set_seed_(27)
     device = batch.device
+    if self.cpu != "cpu": torch.cuda.synchronize()
     with torch.no_grad(), torch.cuda.device(device):
         self.mssg.print(f"Executing in device {device}")
         # Exec forward pass
@@ -2849,7 +2966,11 @@ def fine_tune_moment_eval_step_(
             mae_metric.add_batch(predictions=predictions, references = references)
             smape_metric.add_batch(predictions=predictions, references = references)
         else:
+            loss = np.nan
             self.mssg.print("Output None or not successfull forward pass computation.")
+    
+    # Restore cuda
+    self._restore_cuda_()
     self.mssg.final()
     # Restore mssg
     self.mssg.level -= 1
@@ -2857,7 +2978,7 @@ def fine_tune_moment_eval_step_(
     return mse_metric, rmse_metric, mae_metric, smape_metric, loss
 Encoder.fine_tune_moment_eval_step_ = fine_tune_moment_eval_step_
 
-# %% ../nbs/encoder.ipynb 74
+# %% ../nbs/encoder.ipynb 76
 def fine_tune_moment_eval_(
     self      : Encoder,
     dl_eval   : DataLoader
@@ -2932,7 +3053,83 @@ def fine_tune_moment_eval_(
     return eval_results
 Encoder.fine_tune_moment_eval_ = fine_tune_moment_eval_
 
-# %% ../nbs/encoder.ipynb 75
+# %% ../nbs/encoder.ipynb 77
+def fine_tune_moment_eval_mix_windows_(
+    self      : Encoder
+):
+    self.mssg.print_error("COMPUTING FINE TUNE MOMENT EVAL") #quitar al acabar depuración
+    # Setup mssg
+    func = self.mssg.function
+    self.mssg.level += 1
+    self.mssg.initial()
+    # Evaluation metrics dict
+    eval_results = {
+        "loss"  : np.nan,
+        "mse"   : np.nan,
+        "rmse"  : np.nan,
+        "mae"   : np.nan,
+        "smape" : np.nan
+    }
+    # Select device
+    device = "cpu" if self.cpu else torch.cuda.current_device()
+    # Load metric
+    mse_metric  = EvalMSE
+    rmse_metric = EvalRMSE
+    mae_metric  = EvalMAE
+    smape_metric= EvalSMAPE
+    losss       = []
+    total_loss  = 0.0
+    self.model = self.model.to(device)
+    
+    # Evaluation loop
+    self.model.eval()
+    num_batches = self.input.data.num_batches('valid')
+    progress_bar = tqdm(range(num_batches))
+    self.mssg.print(f"Num validation steps: {num_batches}")
+    for batch in self.input.data.valid_batches():
+        batch = batch.to(device)
+        (
+            mse_metric, 
+            rmse_metric, 
+            mae_metric, 
+            smape_metric,
+            loss
+        ) = self.fine_tune_moment_eval_step_(
+            batch       = batch, 
+            mse_metric  = mse_metric, 
+            rmse_metric = rmse_metric,
+            mae_metric  = mae_metric,
+            smape_metric= smape_metric
+        )
+        losss.append(loss)
+        progress_bar.update(1)
+    progress_bar.close()
+    
+    # Update evaluation metrics
+    eval_results ["loss"]   = np.nanmean(np.array(losss))
+    try:
+        mse   = mse_metric.compute(squared = False)
+        rmse  = rmse_metric.compute(squared = True)
+        mae   = mae_metric.compute()
+        smape = smape_metric.compute()
+        eval_results ["mse"]    = mse['mse']
+        eval_results ["rmse"]   = rmse['mse']
+        eval_results ["mae"]    = mae['mae']
+        eval_results ["smape"]  = smape['smape']
+    except:
+        #raise ValueError("Could not compute metrics. Already used add?")
+        warnings.warn("Could not compute metrics. Already used add?")
+
+    self.mssg.print_error(f"Eval results: {eval_results}.")
+    self.model.train()
+    self.mssg.final()
+    # Restore mssg
+    self.mssg.function = func
+    self.mssg.level -= 1
+    return eval_results
+Encoder.fine_tune_moment_eval_mix_windows_ = fine_tune_moment_eval_mix_windows_
+
+# %% ../nbs/encoder.ipynb 78
 def fine_tune_moment_train_loop_step_(
     self : Encoder,
     batch, 
@@ -2991,7 +3188,7 @@ def fine_tune_moment_train_loop_step_(
     return loss
 Encoder.fine_tune_moment_train_loop_step_ = fine_tune_moment_train_loop_step_
 
-# %% ../nbs/encoder.ipynb 76
+# %% ../nbs/encoder.ipynb 79
 def config_optim(
     self : Encoder,
     dl_train,
@@ -3009,13 +3206,14 @@ def config_optim(
         self.optim.lr.scheduler = None
 Encoder.config_optim = config_optim
 
-# %% ../nbs/encoder.ipynb 77
+# %% ../nbs/encoder.ipynb 80
 def fine_tune_moment_train_(
     self                            : Encoder,
     dl_train                        : DataLoader,
     ds_train                        : pd.DataFrame,
-    use_moment_masks                : bool      = False,
-    save_best_or_last               : bool                          = True #If true, save best else save last
+    use_moment_masks                : bool              = True,
+    save_best_or_last               : bool              = True, #If true, save best else save last
+    loss_pre                        : Optional[float]   = None
 ):
     # Setup mssg
     self.mssg.level += 1
@@ -3040,10 +3238,15 @@ def fine_tune_moment_train_(
     self.mssg.level -= 1
     self.mssg.print(f"num_epochs {self.num_epochs} | n_batches {len(dl_train)}")
     if save_best_or_last:
-        self.best_loss      = np.inf
-        #best_model_state    = None
-        epoch_loss_mean     = np.nan
-    self.best_epoch = -1
+        epoch_loss_mean         = np.nan
+        self.best_epoch         = -1
+        self.best_model_state   = {k: v.clone().detach().cpu() for k, v in self.model.state_dict().items()}
+        if loss_pre is not None:
+            self.best_loss  = loss_pre
+            losses.append(self.best_loss)
+        else:
+            self.best_loss = np.inf
+
     for epoch in range(self.num_epochs):
         epoch_losses = []
         for i, batch in enumerate(dl_train):
@@ -3077,14 +3280,14 @@ def fine_tune_moment_train_(
         if save_best_or_last and epoch_loss_mean < self.best_loss:
             self.mssg.print_error(f"Best Loss {self.best_loss} -> {epoch_loss_mean}")
             self.mssg.print_error(f"Best epoch {epoch}")
-            self.best_epoch = epoch
-            self.best_loss  = epoch_loss_mean 
-            self.best_model_state = {k: v.clone().detach() for k, v in self.model.state_dict().items()}
+            self.best_epoch         = epoch
+            self.best_loss          = epoch_loss_mean 
+            self.best_model_state   = {k: v.clone().detach().cpu() for k, v in self.model.state_dict().items()}
     progress_bar.close()
     # Get the best version of the model
-    if save_best_or_last and self.best_model_state:
+    if save_best_or_last:
         self.model.load_state_dict(self.best_model_state)
-        self.mssg.print_error(f"Best epoch: {self.best_epoch}")
+        self.mssg.print_error(f"Loaded status in the best epoch ({self.best_epoch})")
     self.mssg.final()
     # Restore mssg
     self.mssg.level -= 1
@@ -3092,7 +3295,7 @@ def fine_tune_moment_train_(
     return losses, self.model
 Encoder.fine_tune_moment_train_ = fine_tune_moment_train_
 
-# %% ../nbs/encoder.ipynb 78
+# %% ../nbs/encoder.ipynb 81
 #-- moving to set_train_and_eval_dataloaders
 def prepare_train_and_eval_dataloaders(
     X                   : Union [ List [ List [ List [ float ]]], List [ float ], pd.DataFrame ],
@@ -3144,7 +3347,7 @@ def prepare_train_and_eval_dataloaders(
     mssg.function = func
     return dl_eval, dl_train, ds_test, ds_train
 
-# %% ../nbs/encoder.ipynb 79
+# %% ../nbs/encoder.ipynb 82
 def fine_tune_moment_single_(
     self                : Encoder,
     eval_pre            : bool = False,
@@ -3178,6 +3381,7 @@ def fine_tune_moment_single_(
     try:
         self.mssg.print(f"Eval wlen {self.input.data[sample_id].shape[2]} | Lengths list: {self.window_sizes}")
         # Previous evaluation
+        loss_pre = None
         if eval_pre:
             torch.cuda.synchronize()
             self.mssg.print_error(f"Eval Pre | wlen {self.input.data[sample_id].shape[2]}")
@@ -3191,6 +3395,7 @@ def fine_tune_moment_single_(
             #self.mssg.print_error(f"Eval pre after computation: {eval_results_pre}")
         # Training (fine-tuning)
         if shot:
+            if eval_pre: loss_pre = eval_results_pre["loss"]
             torch.cuda.synchronize()
             if self.time_flag: timer.start()
             self.mssg.print(f"Train | wlen {self.input.data[sample_id].shape[2]}")
@@ -3199,7 +3404,8 @@ def fine_tune_moment_single_(
                     dl_train                        = dl_train,
                     ds_train                        = ds_train,
                     use_moment_masks                = use_moment_masks,
-                    save_best_or_last               = save_best_or_last
+                    save_best_or_last               = save_best_or_last,
+                    loss_pre                        = loss_pre
                 )
                 torch.cuda.synchronize()
 
@@ -3241,10 +3447,10 @@ def fine_tune_moment_single_(
     except Exception as e:
         # Save error if failed
         if register_errors:
-            error_val = 1
-            window = self.input.data[sample_id].shape[2]
+            error_val   = 1
+            window      = self.input.data[sample_id].shape[2]
             self.mssg.print_error(f"Registering error in DataFrame | window: {window} | error: {e}")
-            error = {"window": window, "error": e}
+            error       = {"window": window, "error": e}
             self.errors = pd.concat([self.errors, pd.DataFrame([error])])
             display(self.errors)
         else: 
@@ -3258,7 +3464,207 @@ def fine_tune_moment_single_(
 
 Encoder.fine_tune_moment_single_ = fine_tune_moment_single_
 
-# %% ../nbs/encoder.ipynb 80
+# %% ../nbs/encoder.ipynb 83
+def fine_tune_moment_train_mix_windows_(
+    self                : Encoder,
+    use_moment_masks    : Optional[bool]    = True,
+    save_best_or_last   : Optional[bool]    = True,
+    loss_pre            : Optional[float]   = None,
+    lr_scheduler_max_lr : Optional[int]     = None,
+    lr_scheduler_num_warmup_steps : Optional [ int ] =  None
+):
+    # Setup mssg
+    self.mssg.level += 1
+    func = self.mssg.function
+    self.mssg.initial_(ut.funcname())
+    # Output param
+    losses = []
+    epoch_losses = []
+    # Select device
+    device = "cpu" if self.cpu else torch.cuda.current_device()
+    # Optimizer and learning rate scheduler
+    num_batches = sum(1 for _ in self.input.data.train_batches())
+    num_training_steps = self.num_epochs * num_batches
+    self.mssg.print_error(f"Num training steps: {self.num_epochs}*{num_batches} = {num_training_steps}")
+    if (num_training_steps == 0): 
+        raise ValueError("Please check the configuration, the train dataset results in 0 batches.")
+    if self.optim.optimizer is None:
+        self.optim.optimizer = torch.optim.AdamW(self.model.parameters(), self.optim.lr.lr)
+    
+    steps_per_epoch = self.input.data.num_batches('train')
+    if self.optim.lr.flag:
+        if not self.optim.lr.num_warmup_steps:
+            lr_scheduler_num_warmup_steps = 0.02*num_training_steps 
+        if lr_scheduler_max_lr is None:
+            lr_scheduler_max_lr = 5-10*self.optim.lr.lr
+        match self.optim.lr.name:
+            case "OneCycleLR":
+                self.optim.lr.scheduler = torch.optim.lr_scheduler.OneCycleLR(
+                    optimizer           = self.optim.optimizer,
+                    max_lr              = lr_scheduler_max_lr,
+                    epochs              = self.num_epochs,
+                    steps_per_epoch     = steps_per_epoch
+                )
+            case _:
+                self.optim.lr.scheduler = get_scheduler(
+                    name                = self.optim.lr.name,
+                    optimizer           = self.optim.optimizer,
+                    num_warmup_steps    = lr_scheduler_num_warmup_steps,
+                    num_training_steps  = num_training_steps
+                )
+    else:
+        self.optim.lr.scheduler = None
+    progress_bar = tqdm(range(num_training_steps))
+    
+    if save_best_or_last:
+        epoch_loss_mean         = np.nan
+        self.best_epoch         = -1
+        self.best_model_state   = {k: v.clone().detach().cpu() for k, v in self.model.state_dict().items()}
+        if loss_pre is not None:
+            self.best_loss      = loss_pre
+            losses.append(self.best_loss)
+    
+    i = 0
+    for epoch in range (self.num_epochs):
+        epoch_losses = []
+        for batch in self.input.data.train_batches():
+            i+=1
+            window_size = batch.shape[2]
+            self.window_sizes.append(window_size)
+            batch_masks = torch.ones((self.input.batch_size, window_size), device = device).long()
+            loss  = self.fine_tune_moment_train_loop_step_(
+                batch            = batch,
+                batch_masks      = batch_masks, 
+                use_moment_masks = use_moment_masks,
+            )
+            # Execute optimizer and get loss
+            try: 
+                self.mssg.print_error(f"fine_tune_moment_train (1) | batch ~ {batch.shape} | epoch {epoch} | train {i+epoch} of {num_training_steps} | Loss backward | After loop step ")
+                self.optim.optimizer.zero_grad()
+                if hasattr(loss, 'item'):
+                    epoch_losses.append(loss.item())
+                    loss.backward()
+                else:
+                    epoch_losses.append(loss)
+                self.optim.optimizer.step()
+            except Exception as e: 
+                self.mssg.print_error(f"fine_tune_moment_train (2) | batch ~ {batch.shape} | epoch {epoch} | train {i+epoch} of {num_training_steps} | Loss backward failed: {e}")
+                self.optim.optimizer.zero_grad()
+                self.optim.optimizer.step()
+            if self.optim.lr.flag: self.optim.lr.scheduler.step()
+            progress_bar.update(1)
+            if np.isnan(epoch_losses[-1]): 
+                raise ValueError("Loss is NaN")
+        self.mssg.print_error(f"Epoch losses: {epoch_losses}")
+        epoch_losses = np.array(epoch_losses)
+        epoch_loss_mean = np.nanmean(epoch_losses)
+        losses.append(epoch_loss_mean)
+        if save_best_or_last and epoch_loss_mean < self.best_loss:
+            self.mssg.print_error(f"Best Loss {self.best_loss} -> {epoch_loss_mean}")
+            self.mssg.print_error(f"Best epoch {epoch}")
+            self.best_epoch = epoch
+            self.best_loss  = epoch_loss_mean 
+            self.best_model_state = {k: v.clone().detach().cpu() for k, v in self.model.state_dict().items()}
+    progress_bar.close()
+    # Get the best version of the model 
+    if save_best_or_last and self.best_model_state:
+        self.model.load_state_dict(self.best_model_state)
+        self.mssg.print_error(f"Best epoch: {self.best_epoch}")
+    self.mssg.final()
+    # Restore mssg
+    self.mssg.level -= 1
+    self.mssg.function = func
+    return losses, self.model 
+
+Encoder.fine_tune_moment_train_mix_windows_ = fine_tune_moment_train_mix_windows_
+
+# %% ../nbs/encoder.ipynb 84
+def fine_tune_moment_mix_windows(
+    self                : Encoder,
+    eval_pre            : bool = False,
+    eval_post           : bool = False,
+    shot                : bool = True,
+    sample_id           : int  = 0,
+    use_moment_masks    : bool = False,
+    register_errors     : bool = True,
+    save_best_or_last   : bool = True, #If true, save best else save last
+    lr_scheduler_max_lr : int  = None,
+    lr_scheduler_num_warmup_steps : int = None
+):
+    # Setup mssg 
+    self.mssg.level += 1
+    func = self.mssg.function
+    self.mssg.initial_(ut.funcname())
+    # Return parameters
+    losses              = []
+    eval_results_pre    = {}
+    eval_results_post   = {} 
+    t_shot              = 0.0
+    t_eval_1            = 0.0
+    t_eval_2            = 0.0
+    error_val           = 0
+    
+    if self.time_flag: timer = ut.Time(mssg = deepcopy(self.mssg))
+    
+    # Go!
+    try: 
+        #self.window_sizes = set()
+        # Pre-validation
+        if eval_pre: 
+            if self.cpu != "cpu" and self.time_flag:
+                torch.cuda.synchronize()
+            if self.time_flag: timer.start()
+            eval_results_pre = self.fine_tune_moment_eval_mix_windows_()
+            if self.cpu != "cpu" and self.time_flag:
+                torch.cuda.synchronize()
+            if self.time_flag: 
+                timer.end()
+                t_eval_1 = timer.duration()
+        # Training 
+        if shot: 
+            if self.cpu != "cpu" and self.time_flag:
+                torch.cuda.synchronize()
+            if self.time_flag: timer.start()
+            loss_pre = None if not eval_pre else eval_results_pre["loss"]
+            losses, self.model = self.fine_tune_moment_train_mix_windows_(use_moment_masks, save_best_or_last, loss_pre = loss_pre, lr_scheduler_max_lr = lr_scheduler_max_lr, lr_scheduler_num_warmup_steps = lr_scheduler_num_warmup_steps)
+            if self.cpu != "cpu" and self.time_flag:
+                torch.cuda.synchronize()
+            if self.time_flag: 
+                timer.end()
+                t_shot = timer.duration()
+        
+        
+        
+        # Post-validation
+        if eval_post: 
+            if self.cpu != "cpu" and self.time_flag:
+                torch.cuda.synchronize()
+            if self.time_flag: timer.start()
+            eval_results_post = self.fine_tune_moment_eval_mix_windows_()
+            if self.cpu != "cpu" and self.time_flag:
+                torch.cuda.synchronize()
+            if self.time_flag: 
+                timer.end()
+                t_eval_2 = timer.duration()
+    except Exception as e:
+        if register_errors:
+            error_val = 1
+            self.mssg.print_error(f"Registering error | {e}")
+            traceback.print_exc()
+            error = {"window": self.input.data.window_sizes, "error": e}
+            self.errors = pd.concat([self.errors, ])
+            display(self.errors)
+        else: 
+            raise(e)
+    self.mssg.final()
+    # Restore mssg 
+    self.mssg.function = func 
+    self.mssg.level -= 1
+    return losses, eval_results_pre, eval_results_post, t_shot, t_eval_1, t_eval_2, self.model, error_val
+
+Encoder.fine_tune_moment_mix_windows = fine_tune_moment_mix_windows
+
+# %% ../nbs/encoder.ipynb 85
 def fine_tune_moment_(
     self                : Encoder, 
     eval_pre            : bool = False, 
@@ -3267,7 +3673,10 @@ def fine_tune_moment_(
     time_flag           : bool = None,
     use_moment_masks    : bool = None,
     register_errors     : bool = True,
-    save_best_or_last   : bool = True #If true, save best else save last
+    save_best_or_last   : bool = True, #If true, save best else save last
+    mix_windows         : bool = True,
+    lr_scheduler_max_lr : int  = None,
+    lr_scheduler_num_warmup_steps : int = None
 ):   
     # Setup mmsg & use_moment_masks
     func = self.mssg.function 
@@ -3285,7 +3694,7 @@ def fine_tune_moment_(
     t_evals             = []
     t_eval              = 0
     # Check
-    if self.input.size is None:
+    if self.input._data.__class__ != ut.WindowedDataset and self.input.size is None:
         self.mssg.print(f"Windows: {len(self.input._data)}")
         raise ValueError(f"Invalid number of windows: {self.input.size}")
     self.mssg.print(f"Processing {self.input.size} datasets : {self.input.shape}")
@@ -3293,73 +3702,97 @@ def fine_tune_moment_(
     if self.optim.optimizer is None: 
         self.mssg.print(f"Setting up optimizer as AdamW")
         self.optim.optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.optim.lr.lr)
-    # Evaluate the model for each window in the windowed dataset
-    for i in range(self.input.size):
-        window_size = self.input._data[i].shape[2]
-        self.mssg.print_error(f"Processing wlen {window_size} | wlens {self.window_sizes} | i {i+1}/{self.input.size}")
-        self.ws = window_size
-        self.window_sizes.append(window_size)
+    
+    if mix_windows:
         ( 
             losses, 
-            eval_results_pre_, 
-            eval_results_post_, 
-            t_shot_, 
-            t_eval_1, 
+            eval_results_pre_,
+            eval_results_post_,
+            t_shot_,
+            t_eval_1,
             t_eval_2, 
-            self.model,
-            error_val
-        ) =  self.fine_tune_moment_single_(
+            self.model, 
+            error_val 
+        ) = self.fine_tune_moment_mix_windows(
             eval_pre            = eval_pre, 
             eval_post           = eval_post, 
             shot                = shot, 
-            sample_id           = i, 
             use_moment_masks    = use_moment_masks, 
             register_errors     = register_errors, 
-            save_best_or_last   = save_best_or_last
+            save_best_or_last   = save_best_or_last,
+            lr_scheduler_max_lr = lr_scheduler_max_lr,
+            lr_scheduler_num_warmup_steps = lr_scheduler_num_warmup_steps
         )
-        if (error_val == 0): lossess.append(losses)
-        
-        if (eval_pre and error_val == 0): 
-            if eval_results_pre == {}: 
+    else:
+        # Evaluate the model for each window in the windowed dataset
+        for i in range(self.input.size):
+            window_size = self.input._data[i].shape[2]
+            self.mssg.print_error(f"Processing wlen {window_size} | wlens {self.window_sizes} | i {i+1}/{self.input.size}")
+            self.window_sizes.add(window_size)
+            self.ws = window_size
+            ( 
+                losses, 
+                eval_results_pre_, 
+                eval_results_post_, 
+                t_shot_, 
+                t_eval_1, 
+                t_eval_2, 
+                self.model,
+                error_val
+            ) =  self.fine_tune_moment_single_(
+                eval_pre            = eval_pre, 
+                eval_post           = eval_post, 
+                shot                = shot, 
+                sample_id           = i, 
+                use_moment_masks    = use_moment_masks, 
+                register_errors     = register_errors, 
+                save_best_or_last   = save_best_or_last
+            )
+    if (error_val == 0): lossess.append(losses)
+    if (eval_pre and error_val == 0): 
+        if eval_results_pre == {}: 
                 eval_results_pre = {
-                    key:[eval_results_pre_[key]] for key in eval_results_pre_.keys()
-                }
-            else:
-                for key in eval_results_pre_.keys():
-                    self.mssg.print(eval_results_pre_[key])
-                    eval_results_pre[key] += [eval_results_pre_[key]]
+                key:[eval_results_pre_[key]] for key in eval_results_pre_.keys()
+            }
+        else:
+            for key in eval_results_pre_.keys():
+                self.mssg.print(eval_results_pre_[key])
+                eval_results_pre[key] += [eval_results_pre_[key]]
         #self.mssg.print_error(f"About to concat {eval_results_post_} to {eval_results_post}")
-        if (eval_post and error_val == 0):
-            if eval_results_post == {}: 
-                eval_results_post = {
-                    key:[eval_results_post_[key]] for key in eval_results_post_.keys()
-                }
-            else:
-                for key in eval_results_post_.keys():
-                    self.mssg.print(eval_results_post_[key])
-                    eval_results_post[key] += [eval_results_post_[key]]
+    if (eval_post and error_val == 0):
+        if eval_results_post == {}: 
+            eval_results_post = {
+                key:[eval_results_post_[key]] for key in eval_results_post_.keys()
+            }
+        else:
+            for key in eval_results_post_.keys():
+                self.mssg.print(eval_results_post_[key])
+                eval_results_post[key] += [eval_results_post_[key]]
         #self.mssg.print_error(f"After concat {eval_results_post}")
-        t_shots.append(t_shot_)
-        if eval_pre: t_evals.append(t_eval_1)
-        if eval_post: t_evals.append(t_eval_2)
-        #eval_pre = False
-        if save_best_or_last:
-            self.mssg.print_error("best_epoch: ", self.best_epoch)
-            best_epochs.append(self.best_epoch)
+    t_shots.append(t_shot_)
+    if eval_pre: t_evals.append(t_eval_1)
+    if eval_post: t_evals.append(t_eval_2)
+    #eval_pre = False
+    if save_best_or_last:
+        self.mssg.print_error(f"best_epoch: {self.best_epoch}")
+        best_epochs.append(self.best_epoch)
     t_shot = sum(t_shots)
     t_eval = sum(t_evals)
     self.eval_stats_pre = eval_results_pre
     self.eval_stats_post = eval_results_post
     self.mssg.final()
+    self.window_sizes = list(set(self.window_sizes))
     # Restore mssg
     self.mssg.function = func
     self.mssg.level -= 1
-    if register_errors: return lossess, eval_results_pre, eval_results_post, t_shots, t_shot, t_evals, t_eval, self.model, self.window_sizes, best_epochs, self.errors
+    if register_errors: 
+        self.mssg.print_error(f"Errors detected: {self.errors}")
+        return lossess, eval_results_pre, eval_results_post, t_shots, t_shot, t_evals, t_eval, self.model, self.window_sizes, best_epochs, self.errors
     return lossess, eval_results_pre, eval_results_post, t_shots, t_shot, t_evals, t_eval, self.model, self.window_sizes, best_epochs
 
 Encoder.fine_tune_moment_ = fine_tune_moment_
 
-# %% ../nbs/encoder.ipynb 82
+# %% ../nbs/encoder.ipynb 87
 def fit_fastai(
     self     : Encoder,
     dl_train : DataLoader,
@@ -3496,7 +3929,7 @@ def fit_fastai(
     self.mssg.level -= 1
 Encoder.fit_fastai = fit_fastai    
 
-# %% ../nbs/encoder.ipynb 83
+# %% ../nbs/encoder.ipynb 88
 def fine_tune_mvp_single_(
     self            : Encoder,
     eval_pre        : bool  = False,
@@ -3647,7 +4080,7 @@ def fine_tune_mvp_single_(
     return losses, eval_results_pre, eval_results_post, t_shot, t_eval_1, t_eval_2, self.model
 Encoder.fine_tune_mvp_single_ = fine_tune_mvp_single_
 
-# %% ../nbs/encoder.ipynb 84
+# %% ../nbs/encoder.ipynb 89
 def fine_tune_mvp_(
     self                    : Encoder,
     eval_pre                : bool  = True,
@@ -3679,7 +4112,7 @@ def fine_tune_mvp_(
     t_evals             = []
     t_eval              = 0
     # Check
-    if self.input.size is None:
+    if self.input._data.__class__ != ut.WindowedDataset and self.input.size is None:
         self.mssg.print(f"Windows: {len(self.input._data)}")
         raise ValueError(f"Invalid number of windows: {self.input.size}")
     self.mssg.print(f"Processing {self.input.size} datasets: {self.input.shape}")
@@ -3729,7 +4162,7 @@ def fine_tune_mvp_(
 
 Encoder.fine_tune_mvp_ = fine_tune_mvp_ 
 
-# %% ../nbs/encoder.ipynb 86
+# %% ../nbs/encoder.ipynb 91
 def configure_optimizer_moirai(
     self                : Encoder, 
     dl_train            : DataLoader,
@@ -3829,7 +4262,7 @@ def configure_optimizer_moirai(
     self.mssg.level -= 1
 Encoder.configure_optimizer_moirai = configure_optimizer_moirai
 
-# %% ../nbs/encoder.ipynb 87
+# %% ../nbs/encoder.ipynb 92
 def get_enc_embs_moirai_(# Obtain the embeddings
     self            : Encoder,
     enc_input       : List [ List [ List [ float ] ] ],
@@ -3851,7 +4284,7 @@ def get_enc_embs_moirai_(# Obtain the embeddings
 
 Encoder.get_enc_embs_moirai_ = get_enc_embs_moirai_
 
-# %% ../nbs/encoder.ipynb 88
+# %% ../nbs/encoder.ipynb 93
 def get_dist_moirai_(# "Normal" execution
     self            : Encoder,
     enc_input       : List [ List [ List [ float ] ] ],
@@ -3870,7 +4303,7 @@ def get_dist_moirai_(# "Normal" execution
 
 Encoder.get_dist_moirai_ = get_dist_moirai_
 
-# %% ../nbs/encoder.ipynb 89
+# %% ../nbs/encoder.ipynb 94
 def fine_tune_moirai_eval_step_(
     self        : Encoder, 
     enc_input   : List [ List [ List [ float ] ] ],
@@ -3894,7 +4327,7 @@ def fine_tune_moirai_eval_step_(
         
 Encoder.fine_tune_moirai_eval_step_ = fine_tune_moirai_eval_step_
 
-# %% ../nbs/encoder.ipynb 90
+# %% ../nbs/encoder.ipynb 95
 def fine_tune_moirai_eval_(
     self    : Encoder,
     dl_eval,
@@ -3924,7 +4357,7 @@ def fine_tune_moirai_eval_(
 
 Encoder.fine_tune_moirai_eval_ = fine_tune_moirai_eval_
 
-# %% ../nbs/encoder.ipynb 91
+# %% ../nbs/encoder.ipynb 96
 def fine_tune_moirai_train_loop_step_(
     self        : Encoder,
     enc_input   : List[ List [ List [ float ] ] ],
@@ -3939,7 +4372,7 @@ def fine_tune_moirai_train_loop_step_(
     loss = loss_func(pred = distr,**args)
     return loss 
 
-# %% ../nbs/encoder.ipynb 92
+# %% ../nbs/encoder.ipynb 97
 def fine_tune_moirai_train_(
     self                : Encoder,
     dl_train            : DataLoader
@@ -3974,7 +4407,7 @@ def fine_tune_moirai_train_(
     self.mssg.level -= 1
 Encoder.fine_tune_moirai_train_ = fine_tune_moirai_train_
 
-# %% ../nbs/encoder.ipynb 93
+# %% ../nbs/encoder.ipynb 98
 def fine_tune_moirai_single_(
     self            : Encoder,
     eval_pre        : bool  = False,
@@ -4059,7 +4492,7 @@ def fine_tune_moirai_single_(
     return losses, eval_results_pre, eval_results_post, t_shot, t_eval_1, t_eval_2, self.model
 Encoder.fine_tune_moirai_single_ = fine_tune_moirai_single_
 
-# %% ../nbs/encoder.ipynb 94
+# %% ../nbs/encoder.ipynb 99
 def fine_tune_moirai_(
     self      : Encoder, 
     eval_pre  : bool = False, 
@@ -4096,7 +4529,7 @@ def fine_tune_moirai_(
         }
     
     ### ----- Start ----
-    if self.input.size is None:
+    if self.input._data.__class__ != ut.WindowedDataset and self.input.size is None:
         self.mssg.print(f"Windows: {len(self.input._data)}")
         raise ValueError(f"Invalid number of windows: {self.input.size}")
 
@@ -4135,7 +4568,7 @@ def fine_tune_moirai_(
 
 Encoder.fine_tune_moirai_ = fine_tune_moirai_
 
-# %% ../nbs/encoder.ipynb 98
+# %% ../nbs/encoder.ipynb 102
 def fine_tune(
     # Optional parameters
     ## Encoder Input
@@ -4164,6 +4597,7 @@ def fine_tune(
     lr_scheduler_flag               : Optional [ bool ]             = False, 
     lr_scheduler_name               : Optional [ str ]              = "linear",
     lr_scheduler_num_warmup_steps   : Optional [ int ]              = None,
+    lr_scheduler_max_lr             : Optional [int]                = None,
     # Mssg
     ## -- Using all parameters
     verbose                         : Optional[ int ]               = 0, 
@@ -4203,8 +4637,13 @@ def fine_tune(
     metrics_dict                    : AttrDict                      = None,
     scheduler_specific_kwargs       : AttrDict                      = None,
     register_errors                 : bool                          = True,
-    save_best_or_last               : bool                          = True #If true, save best else save last
+    save_best_or_last               : bool                          = True, #If true, save best else save last
+    mix_windows                     : bool                          = True,
+    force_gpu_id                    : int                           = None
 ): 
+    if not(force_gpu_id is None): 
+        torch.cuda.set_device(force_gpu_id)
+        
     enc = _set_encoder(
         X                               = X,
         stride                          = stride,
@@ -4227,6 +4666,7 @@ def fine_tune(
         lr_scheduler_flag               = lr_scheduler_flag,
         lr_scheduler_name               = lr_scheduler_name,
         lr_scheduler_num_warmup_steps   = lr_scheduler_num_warmup_steps,
+        lr_scheduler_max_lr             = lr_scheduler_max_lr,
         verbose                         = verbose,
         print_to_path                   = print_to_path,
         print_both                      = print_both,
@@ -4245,7 +4685,8 @@ def fine_tune(
         metrics_names                   = metrics_names,
         metrics_args                    = metrics_args,
         metrics_dict                    = metrics_dict,
-        scheduler_specific_kwargs       = scheduler_specific_kwargs
+        scheduler_specific_kwargs       = scheduler_specific_kwargs,
+        mix_windows                     = mix_windows
     )
     func = enc.mssg.function
     enc.mssg.initial_("fine_tune")
@@ -4255,7 +4696,7 @@ def fine_tune(
         case "fine_tune_moment_":
             enc.mssg.print("Use fine_tune_moment parameters")
             result = enc.fine_tune_(
-                eval_pre, eval_post, shot, time_flag, use_moment_masks, register_errors, save_best_or_last
+                eval_pre, eval_post, shot, time_flag, use_moment_masks, register_errors, save_best_or_last, mix_windows, lr_scheduler_max_lr, lr_scheduler_num_warmup_steps
             )
         case "fine_tune_mvp_":
             enc.mssg.print("Use fine_tune_mvp parameters")
