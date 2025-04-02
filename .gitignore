@@ -176,3 +176,4 @@ nbs_pipeline/calidad_aire_madrid
 *.log
 *.logs
 *.txt
+/.Trash*
