@@ -53,6 +53,20 @@ RUN addgroup --gid ${GID} ${USER}  \
     --home ${HOME} ${USER}\
     && echo "$USER ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
 
+
+#---- Problemas random 
+RUN $PIP install evaluate
+RUN $PIP install tslearn
+RUN $PIP install --no-deps ydata_profiling
+RUN $PIP install --no-deps dacite
+RUN $PIP install --no-deps multimethod
+RUN $PIP install --no-deps visions
+RUN $PIP install --no-deps wordcloud
+RUN $PIP install --no-deps imagehash
+RUN $PIP install --no-deps htmlmin
+
+# --- Fin problemas random
+
 # Switch to non-root user
 USER ${USER}
 WORKDIR ${HOME}
