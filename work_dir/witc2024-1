@@ -1,0 +1,12 @@
+08:49:14.315::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0551993846893311 seconds | N elements: 46455
+08:49:14.468::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Rownames: 0.152618169784546 seconds
+08:49:18.190::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::reactive X | SWV: 3.53372192382812 secs 
+08:49:20.540::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::get_enc_embs_set_stride_set_batch_size | GPU | total time: 1.49016642570496 secs thus 0.0248361070950826 mins
+08:49:22.461::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE:::: prj_object | cpu_flag: GPU | UMAP | Execution time: 1.5871479511261 seconds -->
+08:49:22.494::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::ts_plot dygraph | Execution_time: 4.29408097267151
+08:49:22.997::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::projections_plot | Projections Plot time: 0.0528209209442139
+08:49:23.825::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::| JS PLOT RENDER | projections_plot, 8712
+08:49:23.830::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::| JS PLOT RENDER | ts_plot_dygraph, 8714
+08:49:42.003::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::ts_plot dygraph | Execution_time: 0.0599749088287354
+08:49:42.748::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::| JS PLOT RENDER | projections_plot, 597
+08:49:42.757::::solar_4_seconds-20s:v5 | 1 | GPU | UMAP | no_clusters | FALSE::::| JS PLOT RENDER | ts_plot_dygraph, 610

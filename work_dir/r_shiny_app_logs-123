@@ -1,0 +1,2 @@
+17:26:16.393::::toy:v2 | 123 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+17:26:16.609::::toy:v2 | 123 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0420224666595459 seconds | N elements: 550

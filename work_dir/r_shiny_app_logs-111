@@ -1,0 +1,14 @@
+16:30:21.354::::toy:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+16:30:21.574::::toy:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0460183620452881 seconds | N elements: 550
+16:30:49.516::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0289781093597412 seconds | N elements: 17521
+16:30:49.794::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+16:30:50.692::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::reactive X | SWV: 0.599511861801147 secs 
+16:30:52.739::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::get_enc_embs_set_stride_set_batch_size | GPU | total time: 1.81258416175842 secs thus 0.030209736029307 mins
+16:30:53.567::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE:::: prj_object | cpu_flag: GPU | PCA_UMAP | Execution time: 0.456527948379517 seconds -->
+16:30:53.631::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::projections_plot | Projections Plot time: 2.85936999320984
+16:30:54.133::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | projections_plot, 3952
+16:30:54.138::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | ts_plot_dygraph, 
+16:31:22.406::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0136470794677734 seconds | N elements: 17521
+16:31:22.469::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::ts_plot dygraph | Execution_time: 0.0531749725341797
+16:31:22.984::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | projections_plot, 3952
+16:31:22.994::::PulsusParadoxus-SP02:v2 | 111 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | ts_plot_dygraph, 377

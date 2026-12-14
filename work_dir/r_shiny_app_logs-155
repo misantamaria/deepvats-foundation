@@ -1,0 +1,4 @@
+08:57:05.413::::Monash-Australian_electricity_demand:v8 | 155 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+08:57:05.614::::Monash-Australian_electricity_demand:v8 | 155 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0161197185516357 seconds | N elements: 232272
+08:57:06.041::::Monash-Australian_electricity_demand:v8 | 155 | GPU | PCA_UMAP | no_clusters | FALSE::::reactive X | SWV: 0.190202951431274 secs 
+08:57:06.544::::Monash-Australian_electricity_demand:v8 | 155 | GPU | PCA_UMAP | no_clusters | FALSE::::reactive X | SWV: 0.000179767608642578 secs 

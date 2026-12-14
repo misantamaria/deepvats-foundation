@@ -1,0 +1,8 @@
+16:06:20.494::::Monash-Australian_electricity_demand:v8 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+16:06:20.686::::Monash-Australian_electricity_demand:v8 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0465397834777832 seconds | N elements: 232272
+16:08:48.115::::toy:v2 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0536994934082031 seconds | N elements: 550
+16:08:48.206::::toy:v2 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+16:08:49.756::::toy:v2 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.00818324089050293 seconds | N elements: 550
+16:08:49.812::::toy:v2 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+16:09:30.654::::toy:v2 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.00958514213562012 seconds | N elements: 550
+16:09:39.610::::toy:v2 | 140 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0109648704528809 seconds | N elements: 550

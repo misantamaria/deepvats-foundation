@@ -1,0 +1,19 @@
+08:24:59.396::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+08:24:59.644::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0861392021179199 seconds | N elements: 28800
+08:45:05.493::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::reactive X | SWV: 0.0360691547393799 secs 
+08:45:18.285::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::get_enc_embs_set_stride_set_batch_size | GPU | total time: 10.6795599460602 secs thus 0.17799266576767 mins | result ~28770
+ 08:45:18.285::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::get_enc_embs_set_stride_set_batch_size | GPU | total time: 10.6795599460602 secs thus 0.17799266576767 mins | result ~1024
+08:45:20.831::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE:::: prj_object | cpu_flag: GPU | PCA_UMAP | Execution time: 2.09296703338623 seconds -->
+08:45:20.897::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::ts_plot dygraph | Execution_time: 0.0035700798034668
+08:45:21.072::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::projections_plot | Projections Plot time: 0.0489325523376465
+08:45:21.883::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::reactive X | SWV: 0.000366687774658203 secs 
+08:45:22.131::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | projections_plot, 16766
+08:45:22.139::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | ts_plot_dygraph, 16771
+08:45:52.332::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::get_enc_embs_set_stride_set_batch_size | GPU | total time: 8.68765187263489 secs thus 0.144794197877248 mins | result ~28770
+ 08:45:52.332::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::get_enc_embs_set_stride_set_batch_size | GPU | total time: 8.68765187263489 secs thus 0.144794197877248 mins | result ~1024
+08:45:54.255::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE:::: prj_object | cpu_flag: GPU | PCA_UMAP | Execution time: 1.52590870857239 seconds -->
+08:45:54.290::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::ts_plot dygraph | Execution_time: 10.6571497917175
+08:45:54.400::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::projections_plot | Projections Plot time: 0.0234603881835938
+08:45:55.466::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::reactive X | SWV: 0.000194311141967773 secs 
+08:45:55.626::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | projections_plot, 11856
+08:45:55.634::::outliers-3:v0 | 266 | GPU | PCA_UMAP | no_clusters | FALSE::::| JS PLOT RENDER | ts_plot_dygraph, 11900

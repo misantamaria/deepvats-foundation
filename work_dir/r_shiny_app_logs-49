@@ -1,0 +1,2 @@
+13:48:21.319::::toy:v2 | 49 | GPU | UMAP | no_clusters | FALSE::::--> observeEvent input_encoder
+13:48:21.529::::toy:v2 | 49 | GPU | UMAP | no_clusters | FALSE::::Reactive tsdf | Read feather | Load time: 0.0451920032501221 seconds | N elements: 550
